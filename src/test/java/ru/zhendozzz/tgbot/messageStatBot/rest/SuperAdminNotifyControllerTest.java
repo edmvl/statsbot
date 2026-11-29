@@ -60,6 +60,17 @@ class SuperAdminNotifyControllerTest {
         verifyNoInteractions(service);
     }
 
+    @Test
+    void acceptsVkRuUrl() {
+        NotifyRequest request = request();
+        request.setUrl("https://vk.ru/urmarytrip/settings/requests");
+
+        ResponseEntity<ApiResponse> response = controller.notifySuperAdmin(request, http("176.193.70.219"));
+
+        assertThat(response.getStatusCodeValue()).isEqualTo(200);
+        verify(service).send("Новая заявка", "https://vk.ru/urmarytrip/settings/requests", "Открыть заявки");
+    }
+
     private static NotifyRequest request() {
         NotifyRequest request = new NotifyRequest();
         request.setText("Новая заявка");

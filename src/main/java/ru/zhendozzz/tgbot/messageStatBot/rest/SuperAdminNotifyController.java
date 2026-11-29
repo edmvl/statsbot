@@ -97,6 +97,7 @@ public class SuperAdminNotifyController {
     }
 
     private static boolean isVkUrl(String url) {
-        return url.startsWith("https://vk.com/") || url.startsWith("https://www.vk.com/");
+        return url.startsWith("https://vk.com/") || url.startsWith("https://www.vk.com/")
+                || url.startsWith("https://vk.ru/") || url.startsWith("https://www.vk.ru/");
     }
 }
