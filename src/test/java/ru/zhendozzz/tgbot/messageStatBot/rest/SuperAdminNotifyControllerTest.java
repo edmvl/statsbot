@@ -6,18 +6,25 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import ru.zhendozzz.tgbot.messageStatBot.config.NotifyProperties;
 import ru.zhendozzz.tgbot.messageStatBot.dto.ApiResponse;
 import ru.zhendozzz.tgbot.messageStatBot.dto.NotifyRequest;
+import ru.zhendozzz.tgbot.messageStatBot.dto.TgDeleteRequest;
+import ru.zhendozzz.tgbot.messageStatBot.dto.TgMessage;
+import ru.zhendozzz.tgbot.messageStatBot.dto.TripPostRequest;
 import ru.zhendozzz.tgbot.messageStatBot.service.SuperAdminNotifyService;
+import ru.zhendozzz.tgbot.messageStatBot.service.TripChannelNotifyService;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 class SuperAdminNotifyControllerTest {
 
     private final SuperAdminNotifyService service = mock(SuperAdminNotifyService.class);
+    private final TripChannelNotifyService tripService = mock(TripChannelNotifyService.class);
     private final NotifyProperties properties = new NotifyProperties();
-    private final SuperAdminNotifyController controller = new SuperAdminNotifyController(properties, service);
+    private final SuperAdminNotifyController controller = new SuperAdminNotifyController(properties, service, tripService);
 
     @Test
     void sendsNotificationFromAllowedIp() {
@@ -26,6 +33,47 @@ class SuperAdminNotifyControllerTest {
         assertThat(response.getStatusCodeValue()).isEqualTo(200);
         assertThat(response.getBody().getSuccess()).isTrue();
         verify(service).send("Новая заявка", "https://vk.com/manage/requests?gid=1", "Открыть заявки");
+    }
+
+    @Test
+    void forwardsPostToTripChannel() {
+        when(tripService.send("Текст")).thenReturn(new TgMessage(-100123L, 42));
+        TripPostRequest request = new TripPostRequest();
+        request.setText("Текст");
+
+        ResponseEntity<java.util.Map<String, Object>> response =
+                controller.tripPost(request, http("176.193.70.219"));
+
+        assertThat(response.getStatusCodeValue()).isEqualTo(200);
+        assertThat(response.getBody())
+                .containsEntry("chatId", -100123L)
+                .containsEntry("messageId", 42);
+        verify(tripService).send("Текст");
+    }
+
+    @Test
+    void deletesTgMessage() {
+        TgDeleteRequest request = new TgDeleteRequest();
+        request.setChatId(-100123L);
+        request.setMessageId(42);
+
+        ResponseEntity<java.util.Map<String, Object>> response =
+                controller.tgDelete(request, http("176.193.70.219"));
+
+        assertThat(response.getStatusCodeValue()).isEqualTo(200);
+        verify(tripService).delete(-100123L, 42);
+    }
+
+    @Test
+    void rejectsTripPostFromForeignIp() {
+        TripPostRequest request = new TripPostRequest();
+        request.setText("Текст");
+
+        ResponseEntity<java.util.Map<String, Object>> response =
+                controller.tripPost(request, http("203.0.113.10"));
+
+        assertThat(response.getStatusCodeValue()).isEqualTo(403);
+        verifyNoInteractions(tripService);
     }
 
     @Test

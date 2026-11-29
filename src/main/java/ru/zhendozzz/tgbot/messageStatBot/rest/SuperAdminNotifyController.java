@@ -13,11 +13,16 @@ import org.springframework.web.bind.annotation.RestController;
 import ru.zhendozzz.tgbot.messageStatBot.config.NotifyProperties;
 import ru.zhendozzz.tgbot.messageStatBot.dto.ApiResponse;
 import ru.zhendozzz.tgbot.messageStatBot.dto.NotifyRequest;
+import ru.zhendozzz.tgbot.messageStatBot.dto.TgDeleteRequest;
+import ru.zhendozzz.tgbot.messageStatBot.dto.TgMessage;
+import ru.zhendozzz.tgbot.messageStatBot.dto.TripPostRequest;
 import ru.zhendozzz.tgbot.messageStatBot.service.SuperAdminNotifyService;
+import ru.zhendozzz.tgbot.messageStatBot.service.TripChannelNotifyService;
 
 import javax.servlet.http.HttpServletRequest;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.Map;
 
 /**
  * Приём уведомлений от VK-бота (srv1) и отправка их супер-админу в Telegram.
@@ -34,13 +39,16 @@ public class SuperAdminNotifyController {
 
     private final NotifyProperties notifyProperties;
     private final SuperAdminNotifyService notifyService;
+    private final TripChannelNotifyService tripChannelNotifyService;
 
     public SuperAdminNotifyController(
             NotifyProperties notifyProperties,
-            SuperAdminNotifyService notifyService
+            SuperAdminNotifyService notifyService,
+            TripChannelNotifyService tripChannelNotifyService
     ) {
         this.notifyProperties = notifyProperties;
         this.notifyService = notifyService;
+        this.tripChannelNotifyService = tripChannelNotifyService;
     }
 
     /**
@@ -70,6 +78,65 @@ public class SuperAdminNotifyController {
                 + "setTimeout(function(){window.location.replace(web);},1500);"
                 + "</script></body></html>";
         return ResponseEntity.ok().contentType(MediaType.TEXT_HTML).body(html);
+    }
+
+    @PostMapping("/trip-post")
+    public ResponseEntity<Map<String, Object>> tripPost(
+            @RequestBody TripPostRequest request,
+            HttpServletRequest httpRequest
+    ) {
+        if (!isAllowed(httpRequest)) {
+            log.warn("notify: отказ доступа к пересылке поста с ip={}", clientIp(httpRequest));
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("success", false, "message", "forbidden"));
+        }
+        String text = request == null ? null : request.getText();
+        if (!StringUtils.hasText(text) || text.length() > 4_000) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("success", false, "message", "invalid text"));
+        }
+        try {
+            TgMessage message = tripChannelNotifyService.send(text.trim());
+            return ResponseEntity.ok(Map.of(
+                    "success", true,
+                    "chatId", message.chatId(),
+                    "messageId", message.messageId()));
+        } catch (IllegalStateException e) {
+            log.warn("notify: канал поездок недоступен: {}", e.getMessage());
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("success", false, "message", e.getMessage()));
+        } catch (Exception e) {
+            log.error("notify: не удалось переслать пост в канал поездок: {}", e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                    .body(Map.of("success", false, "message", "telegram error"));
+        }
+    }
+
+    @PostMapping("/tg-delete")
+    public ResponseEntity<Map<String, Object>> tgDelete(
+            @RequestBody TgDeleteRequest request,
+            HttpServletRequest httpRequest
+    ) {
+        if (!isAllowed(httpRequest)) {
+            log.warn("notify: отказ доступа к удалению сообщения с ip={}", clientIp(httpRequest));
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("success", false, "message", "forbidden"));
+        }
+        if (request == null || request.getChatId() == 0 || request.getMessageId() == 0) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("success", false, "message", "invalid message"));
+        }
+        try {
+            tripChannelNotifyService.delete(request.getChatId(), request.getMessageId());
+            return ResponseEntity.ok(Map.of("success", true));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("success", false, "message", e.getMessage()));
+        } catch (Exception e) {
+            log.error("notify: не удалось удалить сообщение из Telegram: {}", e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                    .body(Map.of("success", false, "message", "telegram error"));
+        }
     }
 
     @PostMapping("/superadmin")
