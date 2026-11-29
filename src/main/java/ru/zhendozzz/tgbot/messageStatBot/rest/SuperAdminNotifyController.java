@@ -2,8 +2,10 @@ package ru.zhendozzz.tgbot.messageStatBot.rest;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.StringUtils;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -28,6 +30,7 @@ import java.security.MessageDigest;
 public class SuperAdminNotifyController {
 
     private static final int MAX_TEXT_LENGTH = 1_000;
+    private static final String SCREEN_NAME_PATTERN = "[A-Za-z0-9._-]{1,64}";
 
     private final NotifyProperties notifyProperties;
     private final SuperAdminNotifyService notifyService;
@@ -38,6 +41,35 @@ public class SuperAdminNotifyController {
     ) {
         this.notifyProperties = notifyProperties;
         this.notifyService = notifyService;
+    }
+
+    /**
+     * Страница-переходник: пробует открыть приложение VK по deep link,
+     * иначе оставляет ссылку на веб-версию. Нужна потому, что Telegram
+     * открывает HTTPS-кнопки во встроенном браузере, а не в приложении.
+     */
+    @GetMapping(value = "/open", produces = MediaType.TEXT_HTML_VALUE)
+    public ResponseEntity<String> open() {
+        String screenName = notifyProperties.getVkScreenName();
+        if (screenName == null || !screenName.matches(SCREEN_NAME_PATTERN)) {
+            screenName = "urmarytrip";
+        }
+        String webUrl = "https://vk.com/" + screenName + "/settings/requests";
+        String appPath = "vk.com/" + screenName + "/settings/requests";
+        String html = "<!doctype html><html lang=\"ru\"><head><meta charset=\"utf-8\">"
+                + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+                + "<title>Открыть заявки</title></head><body style=\"font-family:system-ui;padding:24px\">"
+                + "<p>Открываем приложение VK…</p>"
+                + "<p><a href=\"" + webUrl + "\">Открыть в браузере</a></p>"
+                + "<script>"
+                + "var app=\"vk://" + appPath + "\";"
+                + "var web=\"" + webUrl + "\";"
+                + "if(/Android/i.test(navigator.userAgent||\"\")){"
+                + "app=\"intent://" + appPath + "#Intent;scheme=https;package=com.vkontakte.android;end\";}"
+                + "try{window.location.replace(app);}catch(e){}"
+                + "setTimeout(function(){window.location.replace(web);},1500);"
+                + "</script></body></html>";
+        return ResponseEntity.ok().contentType(MediaType.TEXT_HTML).body(html);
     }
 
     @PostMapping("/superadmin")
@@ -96,8 +128,9 @@ public class SuperAdminNotifyController {
         return StringUtils.hasText(realIp) ? realIp : request.getRemoteAddr();
     }
 
-    private static boolean isVkUrl(String url) {
+    private boolean isVkUrl(String url) {
         return url.startsWith("https://vk.com/") || url.startsWith("https://www.vk.com/")
-                || url.startsWith("https://vk.ru/") || url.startsWith("https://www.vk.ru/");
+                || url.startsWith("https://vk.ru/") || url.startsWith("https://www.vk.ru/")
+                || url.equals(notifyProperties.getOpenUrl());
     }
 }

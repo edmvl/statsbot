@@ -19,6 +19,12 @@ public class NotifyProperties {
 
     private String serviceToken = "";
 
+    /** Публичный адрес страницы-переходника в приложение VK. */
+    private String openUrl = "https://api.zhendozzz.ru/api/notify/open";
+
+    /** Короткое имя сообщества для deep link. */
+    private String vkScreenName = "urmarytrip";
+
     public List<String> getAllowedIps() {
         return allowedIps;
     }
@@ -33,5 +39,21 @@ public class NotifyProperties {
 
     public void setServiceToken(String serviceToken) {
         this.serviceToken = serviceToken;
+    }
+
+    public String getOpenUrl() {
+        return openUrl;
+    }
+
+    public void setOpenUrl(String openUrl) {
+        this.openUrl = openUrl;
+    }
+
+    public String getVkScreenName() {
+        return vkScreenName;
+    }
+
+    public void setVkScreenName(String vkScreenName) {
+        this.vkScreenName = vkScreenName;
     }
 }

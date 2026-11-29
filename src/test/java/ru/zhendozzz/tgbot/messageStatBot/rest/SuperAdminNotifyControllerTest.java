@@ -71,6 +71,15 @@ class SuperAdminNotifyControllerTest {
         verify(service).send("Новая заявка", "https://vk.ru/urmarytrip/settings/requests", "Открыть заявки");
     }
 
+    @Test
+    void openPageTriesVkAppDeepLink() {
+        ResponseEntity<String> response = controller.open();
+
+        assertThat(response.getStatusCodeValue()).isEqualTo(200);
+        assertThat(response.getBody()).contains("vk://vk.com/urmarytrip/settings/requests");
+        assertThat(response.getBody()).contains("https://vk.com/urmarytrip/settings/requests");
+    }
+
     private static NotifyRequest request() {
         NotifyRequest request = new NotifyRequest();
         request.setText("Новая заявка");
