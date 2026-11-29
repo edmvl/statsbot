@@ -52,8 +52,8 @@ class SummaryServiceTest {
         ReflectionTestUtils.setField(service, "maxInputChars", 20_000);
         ReflectionTestUtils.setField(service, "maxMessageChars", 300);
         ReflectionTestUtils.setField(service, "minMessages", 15);
-        ReflectionTestUtils.setField(service, "maxOutputTokens", 500);
-        ReflectionTestUtils.setField(service, "temperature", 0.6);
+        ReflectionTestUtils.setField(service, "maxOutputTokens", 700);
+        ReflectionTestUtils.setField(service, "temperature", 0.9);
         return service;
     }
 
@@ -119,7 +119,8 @@ class SummaryServiceTest {
                 .andExpect(content().string(containsString("\"model\":\"deepseek-chat\"")))
                 .andExpect(content().string(containsString("ехидный летописец")))
                 .andExpect(content().string(containsString("чуваш")))
-                .andExpect(content().string(containsString("флудераст")))
+                .andExpect(content().string(containsString("кличк")))
+                .andExpect(content().string(containsString("не пропускай")))
                 .andRespond(withSuccess("{\"choices\":[{\"message\":{\"content\":\"• Обсудили поездку\"}}],"
                         + "\"usage\":{\"prompt_tokens\":1200,\"completion_tokens\":80}}", MediaType.APPLICATION_JSON));
 
@@ -131,7 +132,8 @@ class SummaryServiceTest {
         assertThat(text.getValue())
                 .contains("Дневник чата за 25.11.2026")
                 .contains("Обсудили поездку")
-                .contains("Больше всех строчили");
+                .doesNotContain("Больше всех строчили")
+                .doesNotContain("Активнее всех");
 
         ArgumentCaptor<ChatSettings> saved = ArgumentCaptor.forClass(ChatSettings.class);
         verify(chatSettingsRepo).save(saved.capture());
@@ -182,7 +184,10 @@ class SummaryServiceTest {
 
         ArgumentCaptor<String> text = ArgumentCaptor.forClass(String.class);
         verify(messageExecutor).sendMessage(eq(CHAT), text.capture());
-        assertThat(text.getValue()).contains("Активнее всех").contains("Саммари за").doesNotContain("строчили");
+        assertThat(text.getValue())
+                .contains("Саммари за")
+                .doesNotContain("Активнее всех")
+                .doesNotContain("строчили");
     }
 
     @Test

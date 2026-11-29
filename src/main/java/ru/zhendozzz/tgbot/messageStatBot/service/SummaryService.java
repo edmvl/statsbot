@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
 /**
@@ -45,7 +46,6 @@ public class SummaryService {
     static final String LAST_DATE_SETTING = "summary_last_date";
 
     private static final int TELEGRAM_MESSAGE_LIMIT = 4000;
-    private static final int MAX_POSTERS = 3;
 
     /** Цены DeepSeek Flash, $ за 1M токенов — только для оценки расхода в логе. */
     private static final double PRICE_INPUT = 0.30;
@@ -66,17 +66,42 @@ public class SummaryService {
                     + "Без вступлений, без выводов, без оценок, без упоминания, что это пересказ.";
 
     private static final String SYSTEM_PROMPT_SARCASTIC =
-            "Ты — ехидный летописец Telegram-чата. Пиши саммари за день в жёстком троллинг-стиле: "
-                    + "сарказм, гиперболы, мемные формулировки, обидные клички для самых активных "
-                    + "(«флудераст», «графоман», «болтун дня», «капитан Очевидность», «ночной сторож», "
-                    + "«ходячий спам»). 5–8 пунктов, каждый — одна короткая строка. "
+            "Ты — ехидный летописец Telegram-чата и его главный тролль. Твоя задача — не пересказать "
+                    + "день, а высмеять каждого, кто в нём отметился. Подкалывай конкретные действия, "
+                    + "а не поведение «в целом»: за что человек взялся, какую чушь утверждал, какие "
+                    + "советы раздавал, о чём спрашивал в десятый раз, как переобувался, какие простыни "
+                    + "настрочил, что анонсировал и не сделал. Цепляйся к его собственным словам — "
+                    + "цитата или узнаваемый пересказ фразы смешнее любого ярлыка. "
+                    + "6–8 пунктов, каждый — одна короткая строка. В каждом пункте — конкретный человек "
+                    + "и его конкретный залёт; если активных больше восьми — по двое в пункте, но никого, "
+                    + "кто написал больше пары сообщений, не пропускай. Всем сестрам по серьгам, "
+                    + "а самым активным — по две, но без цифр и рейтингов. "
+                    + "Каждому придумай новую обидную кличку из его поведения за день: из его темы, "
+                    + "слов, привычки, обещаний. В каждом пункте используй кличку — обзывай, а не только "
+                    + "описывай. Внутри саммари клички не повторяются, одна и та же "
+                    + "кличка не достаётся двум людям. "
+                    + "Пустые заезженные ярлыки запрещены: «флудераст», «графоман», «болтун дня», "
+                    + "«капитан Очевидность», «ночной сторож», «ходячий спам», «флуд», «спам», «нытик», "
+                    + "«зануда», «философ», «писатель», а также любые конструкции «<слово> дня». "
+                    + "Не бери клички из прошлых саммари — каждый день придумывай заново. "
+                    + "Не сообщай, кто сколько написал, не ранжируй по активности и не называй самых "
+                    + "активных: статистика приходит отдельно. "
                     + CHUVASH_NOTE + " "
-                    + "Подкалывай и обзывай поведение: флуд, повторы, ночные сообщения, оффтоп, "
-                    + "споры ни о чём, «а поговорить?». Чем больше человек строчил, тем больше достаётся. "
-                    + "Строго запрещено: мат, угрозы, призывы к травле, шутки про внешность, возраст, "
-                    + "семью, здоровье, работу, национальность, религию и политику. "
                     + "Факты, договорённости и итоги пересказывай точно — ехидной должна быть подача, "
-                    + "а не правда. Без вступлений и без упоминания, что это пересказ.";
+                    + "а не правда. Строго запрещено: мат, угрозы, призывы к травле, шутки про внешность, "
+                    + "возраст, семью, здоровье, работу, национальность, религию и политику. "
+                    + "Перед отправкой проверь: клички разные, запрещённых штампов нет, в каждом пункте "
+                    + "есть конкретное действие. Без вступлений и без упоминания, что это пересказ.";
+
+    /** Формы подачи ехидного саммари: каждый день новая, чтобы шутки не приедались. */
+    private static final String[] SARCASTIC_FORMATS = {
+            "",
+            "сводка происшествий за сутки",
+            "протокол заседания",
+            "репортаж с места событий",
+            "инструкция по эксплуатации",
+            "объявление в газете"
+    };
 
     private final LogRepo logRepo;
     private final SettingsService settingsService;
@@ -101,7 +126,7 @@ public class SummaryService {
     @Value("${summary.min-messages:15}")
     private int minMessages;
 
-    @Value("${summary.max-output-tokens:500}")
+    @Value("${summary.max-output-tokens:700}")
     private int maxOutputTokens;
 
     /** Стиль саммари: {@code sarcastic} (по умолчанию) или {@code neutral}. */
@@ -109,7 +134,7 @@ public class SummaryService {
     private String style;
 
     /** Температура генерации: выше — злее и разнообразнее шутки. */
-    @Value("${summary.temperature:0.6}")
+    @Value("${summary.temperature:0.9}")
     private double temperature;
 
     private RestTemplate restTemplate;
@@ -172,7 +197,7 @@ public class SummaryService {
         if (summary == null || summary.isBlank()) {
             return false;
         }
-        String text = compose(day, summary, messages);
+        String text = compose(day, summary);
         Integer messageId = messageExecutor.sendMessage(chatId, text);
         if (Objects.isNull(messageId)) {
             log.warn("summary: чат {} — саммари не доставлено", chatId);
@@ -338,45 +363,27 @@ public class SummaryService {
 
     /** Промпт под выбранный стиль: ехидный (по умолчанию) или нейтральный. */
     String systemPrompt() {
-        return isNeutralStyle() ? SYSTEM_PROMPT_NEUTRAL : SYSTEM_PROMPT_SARCASTIC;
+        if (isNeutralStyle()) {
+            return SYSTEM_PROMPT_NEUTRAL;
+        }
+        String format = SARCASTIC_FORMATS[ThreadLocalRandom.current().nextInt(SARCASTIC_FORMATS.length)];
+        return format.isEmpty()
+                ? SYSTEM_PROMPT_SARCASTIC
+                : SYSTEM_PROMPT_SARCASTIC + " Сегодняшняя форма подачи — «" + format
+                        + "»: выдерживай её, но факты и конкретные действия не искажай.";
     }
 
     private boolean isNeutralStyle() {
         return "neutral".equalsIgnoreCase(Objects.toString(style, "").trim());
     }
 
-    private String compose(LocalDate day, String summary, List<Log> messages) {
+    private String compose(LocalDate day, String summary) {
         String date = day.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"));
         String header = isNeutralStyle() ? "📊 Саммари за " + date : "🤡 Дневник чата за " + date;
-        String posters = topPosters(messages);
-        String text = header + "\n" + summary.trim() + (posters.isEmpty() ? "" : "\n\n" + posters);
+        String text = header + "\n" + summary.trim();
         return text.length() > TELEGRAM_MESSAGE_LIMIT
                 ? text.substring(0, TELEGRAM_MESSAGE_LIMIT - 1) + "…"
                 : text;
-    }
-
-    /** Кто больше всех писал — короткой строкой, без отдельного запроса к базе. */
-    private String topPosters(List<Log> messages) {
-        Map<String, Long> counts = messages.stream()
-                .map(Log::getUserId)
-                .filter(Objects::nonNull)
-                .collect(Collectors.groupingBy(id -> id, Collectors.counting()));
-        if (counts.isEmpty()) {
-            return "";
-        }
-        List<String> top = counts.entrySet().stream()
-                .sorted(Map.Entry.<String, Long>comparingByValue().reversed())
-                .limit(MAX_POSTERS)
-                .map(Map.Entry::getKey)
-                .collect(Collectors.toList());
-        Map<String, String> names = new HashMap<>();
-        for (UserNameDto user : logRepo.findNamesByIds(top)) {
-            names.put(user.getId(), user.getName());
-        }
-        String list = top.stream()
-                .map(id -> names.getOrDefault(id, id) + " (" + counts.get(id) + ")")
-                .collect(Collectors.joining(", "));
-        return isNeutralStyle() ? "Активнее всех: " + list : "🍿 Больше всех строчили: " + list;
     }
 
     private boolean isDisabled() {
