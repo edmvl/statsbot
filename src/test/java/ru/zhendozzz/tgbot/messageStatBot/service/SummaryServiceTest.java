@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -141,6 +142,7 @@ class SummaryServiceTest {
                 .andExpect(content().string(containsString("кличк")))
                 .andExpect(content().string(containsString("не пропускай")))
                 .andExpect(content().string(containsString("разные люди")))
+                .andExpect(content().string(not(containsString("\"max_tokens\""))))
                 .andRespond(withSuccess("{\"choices\":[{\"message\":{\"content\":\"• Обсудили поездку\"}}],"
                         + "\"usage\":{\"prompt_tokens\":1200,\"completion_tokens\":80}}", MediaType.APPLICATION_JSON));
 
@@ -254,25 +256,10 @@ class SummaryServiceTest {
     }
 
     @Test
-    void neutralStyleUsesFactsPrompt() {
+    void alwaysUsesSarcasticPrompt() {
         SummaryService service = service();
-        ReflectionTestUtils.setField(service, "style", "neutral");
-        MockRestServiceServer server = server(service);
-        when(logRepo.findForSummary(eq(CHAT), any(), any())).thenReturn(messages(20));
-        when(messageExecutor.sendMessage(eq(CHAT), anyString())).thenReturn(10);
-        server.expect(requestTo("https://api.deepseek.com/chat/completions"))
-                .andExpect(content().string(containsString("краткое саммари")))
-                .andRespond(withSuccess("{\"choices\":[{\"message\":{\"content\":\"• Итог\"}}]}",
-                        MediaType.APPLICATION_JSON));
 
-        assertThat(service.summarizeChat(CHAT, DAY)).isTrue();
-
-        ArgumentCaptor<String> text = ArgumentCaptor.forClass(String.class);
-        verify(messageExecutor).sendMessage(eq(CHAT), text.capture());
-        assertThat(text.getValue())
-                .contains("Саммари за")
-                .doesNotContain("Активнее всех")
-                .doesNotContain("строчили");
+        assertThat(service.systemPrompt()).contains("ехидный летописец");
     }
 
     @Test
