@@ -22,6 +22,7 @@ import java.util.List;
 import static org.hamcrest.Matchers.containsString;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -54,7 +55,6 @@ class SummaryServiceTest {
         ReflectionTestUtils.setField(service, "maxInputChars", 20_000);
         ReflectionTestUtils.setField(service, "maxMessageChars", 300);
         ReflectionTestUtils.setField(service, "minMessages", 15);
-        ReflectionTestUtils.setField(service, "maxOutputTokens", 1200);
         ReflectionTestUtils.setField(service, "temperature", 0.9);
         return service;
     }
@@ -164,24 +164,22 @@ class SummaryServiceTest {
     }
 
     @Test
-    void retriesWhenModelHitsTokenLimit() {
+    void dropsBrokenTailWhenModelStopsAtItsOwnLimit() {
         SummaryService service = service();
         MockRestServiceServer server = server(service);
         when(logRepo.findForSummary(eq(CHAT), any(), any())).thenReturn(messages(20));
         when(messageExecutor.sendMessage(eq(CHAT), anyString())).thenReturn(10);
         server.expect(requestTo("https://api.deepseek.com/chat/completions"))
-                .andRespond(withSuccess("{\"choices\":[{\"message\":{\"content\":\"• Обрыв на полусло\"},"
-                        + "\"finish_reason\":\"length\"}]}", MediaType.APPLICATION_JSON));
-        server.expect(requestTo("https://api.deepseek.com/chat/completions"))
-                .andRespond(withSuccess("{\"choices\":[{\"message\":{\"content\":\"• Полное саммари\"},"
-                        + "\"finish_reason\":\"stop\"}]}", MediaType.APPLICATION_JSON));
+                .andRespond(withSuccess("{\"choices\":[{\"message\":{\"content\":"
+                        + "\"• Первая строка.\\n• Обрыв на полусло\"},\"finish_reason\":\"length\"}]}",
+                        MediaType.APPLICATION_JSON));
 
         assertThat(service.summarizeChat(CHAT, DAY)).isTrue();
         server.verify();
 
         ArgumentCaptor<String> text = ArgumentCaptor.forClass(String.class);
         verify(messageExecutor).sendMessage(eq(CHAT), text.capture());
-        assertThat(text.getValue()).contains("Полное саммари").doesNotContain("Обрыв");
+        assertThat(text.getValue()).contains("Первая строка").doesNotContain("Обрыв");
     }
 
     @Test
@@ -224,6 +222,8 @@ class SummaryServiceTest {
         assertThat(service.summarizeChat(CHAT, DAY, true)).isTrue();
 
         verify(messageExecutor).deleteMessage(Long.valueOf(CHAT), 55);
+        // Новое сообщение не должно попасть под удаление: иначе оно исчезнет сразу после отправки.
+        verify(messageExecutor, never()).deleteMessage(anyLong(), eq(99));
     }
 
     @Test

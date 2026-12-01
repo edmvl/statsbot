@@ -50,9 +50,6 @@ public class SummaryService {
 
     private static final int TELEGRAM_MESSAGE_LIMIT = 4000;
 
-    /** Запас токенов на повтор, если модель упёрлась в лимит и ответ обрезался. */
-    private static final int RETRY_OUTPUT_TOKENS = 2000;
-
     /** Цены DeepSeek Flash, $ за 1M токенов — только для оценки расхода в логе. */
     private static final double PRICE_INPUT = 0.30;
     private static final double PRICE_OUTPUT = 1.20;
@@ -142,9 +139,6 @@ public class SummaryService {
     @Value("${summary.min-messages:15}")
     private int minMessages;
 
-    @Value("${summary.max-output-tokens:1200}")
-    private int maxOutputTokens;
-
     /** Стиль саммари: {@code sarcastic} (по умолчанию) или {@code neutral}. */
     @Value("${summary.style:sarcastic}")
     private String style;
@@ -221,6 +215,9 @@ public class SummaryService {
         if (summary == null || summary.isBlank()) {
             return false;
         }
+        // Сначала запоминаем, что удалять, и только потом отправляем новое: иначе поиск
+        // по истории бота найдёт уже отправленные новые сообщения и удалит их же.
+        List<Integer> previousIds = force ? previousSummaryIds(chatId, day) : List.of();
         List<Integer> sentIds = new ArrayList<>();
         for (String text : compose(day, summary)) {
             Integer messageId = messageExecutor.sendMessage(chatId, text);
@@ -231,7 +228,9 @@ public class SummaryService {
             sentIds.add(messageId);
         }
         if (force) {
-            deleteMessages(chatId, previousSummaryIds(chatId, day));
+            List<Integer> toDelete = new ArrayList<>(previousIds);
+            toDelete.removeAll(sentIds);
+            deleteMessages(chatId, toDelete);
         }
         markSummarized(chatId, day, sentIds);
         return true;
@@ -301,39 +300,27 @@ public class SummaryService {
                 + "Переписка (каждая строка — «автор [номер]: сообщение»). "
                 + "Номера в квадратных скобках — разные люди; не путай тёзок и не выводи номера в ответе.\n"
                 + dialog;
-        ModelAnswer answer = request(chatId, userPrompt, maxOutputTokens);
+        ModelAnswer answer = request(chatId, userPrompt);
         if (answer == null || answer.content == null || answer.content.isBlank()) {
             return null;
         }
-        if (!"length".equals(answer.finishReason)) {
-            return stripAuthorTags(answer.content);
+        if ("length".equals(answer.finishReason)) {
+            // max_tokens мы не передаём — это уже собственный предел модели.
+            // Обрывок на полуслове в чат не отправляем.
+            log.warn("summary: чат {} — модель оборвала ответ на своём пределе, отбрасываю хвост", chatId);
+            return stripAuthorTags(trimIncomplete(answer.content));
         }
-        // Модель упёрлась в max_tokens — ответ оборван на полуслове. Повторяем с запасом.
-        log.warn("summary: чат {} — ответ обрезан по лимиту {} токенов, повторяю с запасом",
-                chatId, maxOutputTokens);
-        String retryPrompt = userPrompt + "\n\nПредыдущий ответ обрезался по лимиту. "
-                + "Верни короче: 6–8 строк, не больше 15 слов в каждой, без вступлений.";
-        ModelAnswer retry = request(chatId, retryPrompt, RETRY_OUTPUT_TOKENS);
-        if (retry != null && retry.content != null && !retry.content.isBlank()) {
-            if ("length".equals(retry.finishReason)) {
-                log.warn("summary: чат {} — ответ снова обрезан, отбрасываю недописанный хвост", chatId);
-                return stripAuthorTags(trimIncomplete(retry.content));
-            }
-            return stripAuthorTags(retry.content);
-        }
-        log.warn("summary: чат {} — повтор не удался, отбрасываю недописанный хвост", chatId);
-        return stripAuthorTags(trimIncomplete(answer.content));
+        return stripAuthorTags(answer.content);
     }
 
-    /** Один запрос к DeepSeek: ответ и причина остановки генерации. */
-    private ModelAnswer request(String chatId, String userPrompt, int tokens) {
+    /** Запрос к DeepSeek без ограничения max_tokens: модель сама решает, где закончить. */
+    private ModelAnswer request(String chatId, String userPrompt) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("model", model);
         payload.put("messages", List.of(
                 Map.of("role", "system", "content", systemPrompt()),
                 Map.of("role", "user", "content", userPrompt)));
         payload.put("temperature", temperature);
-        payload.put("max_tokens", tokens);
         payload.put("stream", false);
 
         HttpHeaders headers = new HttpHeaders();
@@ -364,7 +351,7 @@ public class SummaryService {
         }
     }
 
-    /** Ответ модели и причина остановки: stop — норма, length — упёрлись в max_tokens. */
+    /** Ответ модели и причина остановки: stop — норма, length — предел самой модели. */
     private static final class ModelAnswer {
         private final String content;
         private final String finishReason;
