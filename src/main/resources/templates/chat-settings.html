@@ -153,6 +153,13 @@
             cursor: pointer;
         }
 
+        .summary-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+
         .summary-btn:hover {
             background: var(--soft-strong);
         }
@@ -194,8 +201,11 @@
             <div class="setting-name"
                  th:text="${lastSummaryDate != null ? 'Последнее: ' + lastSummaryDate : 'Ещё не отправлялось'}">—</div>
         </div>
-        <form method="post" th:action="@{/app/summary/{chatId}(chatId=${chatId})}">
-            <button type="submit" class="summary-btn">Сделать сейчас</button>
+        <form class="summary-actions" method="post" th:action="@{/app/summary/{chatId}(chatId=${chatId})}">
+            <button type="submit" name="force" value="false" class="summary-btn">Сделать сейчас</button>
+            <button type="submit" name="force" value="true" class="summary-btn"
+                    th:if="${lastSummaryDate != null}"
+                    title="Удалит прошлое саммари и пришлёт новое за вчера">Переслать заново</button>
         </form>
     </div>
     <p class="summary-notice" th:if="${summaryResult != null}"

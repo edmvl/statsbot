@@ -45,7 +45,13 @@ public class SummaryService {
     /** Дата последнего отправленного саммари — защита от повторной отправки. */
     static final String LAST_DATE_SETTING = "summary_last_date";
 
+    /** id сообщений последнего саммари — чтобы при пересланном заново убрать старое. */
+    static final String LAST_MESSAGE_SETTING = "summary_last_message_id";
+
     private static final int TELEGRAM_MESSAGE_LIMIT = 4000;
+
+    /** Запас токенов на повтор, если модель упёрлась в лимит и ответ обрезался. */
+    private static final int RETRY_OUTPUT_TOKENS = 2000;
 
     /** Цены DeepSeek Flash, $ за 1M токенов — только для оценки расхода в логе. */
     private static final double PRICE_INPUT = 0.30;
@@ -58,10 +64,18 @@ public class SummaryService {
                     + "перескажи, о чём шла речь, и пометь её как «(чувашская фраза)». "
                     + "Не выдумывай перевод, которого не знаешь.";
 
+    private static final String NAME_NOTE =
+            "У каждого автора в переписке есть номер в квадратных скобках: [1] и [2] — разные люди, "
+                    + "даже если имена одинаковые или похожие. Не склеивай их, не приписывай реплики "
+                    + "одного другому; при похожих именах добавь к имени узнаваемую деталь, чтобы было "
+                    + "понятно, кто это. Номера в саммари не выводи.";
+
     private static final String SYSTEM_PROMPT_NEUTRAL =
             "Ты делаешь краткое саммари переписки в Telegram-чате за день. "
                     + CHUVASH_NOTE + " "
-                    + "Пиши по-русски, 5–8 пунктов, каждый пункт — одна короткая строка. "
+                    + NAME_NOTE + " "
+                    + "Пиши по-русски, 5–8 пунктов, каждый пункт — одна короткая строка, не больше "
+                    + "15 слов; весь ответ — не больше 900 знаков. "
                     + "Только факты из переписки: о чём договорились, что произошло, какие вопросы остались. "
                     + "Без вступлений, без выводов, без оценок, без упоминания, что это пересказ.";
 
@@ -72,7 +86,8 @@ public class SummaryService {
                     + "советы раздавал, о чём спрашивал в десятый раз, как переобувался, какие простыни "
                     + "настрочил, что анонсировал и не сделал. Цепляйся к его собственным словам — "
                     + "цитата или узнаваемый пересказ фразы смешнее любого ярлыка. "
-                    + "6–8 пунктов, каждый — одна короткая строка. В каждом пункте — конкретный человек "
+                    + "6–8 пунктов, каждый — одна короткая строка, не больше 15 слов; весь ответ — "
+                    + "не больше 900 знаков. В каждом пункте — конкретный человек "
                     + "и его конкретный залёт; если активных больше восьми — по двое в пункте, но никого, "
                     + "кто написал больше пары сообщений, не пропускай. Всем сестрам по серьгам, "
                     + "а самым активным — по две, но без цифр и рейтингов. "
@@ -87,6 +102,7 @@ public class SummaryService {
                     + "Не сообщай, кто сколько написал, не ранжируй по активности и не называй самых "
                     + "активных: статистика приходит отдельно. "
                     + CHUVASH_NOTE + " "
+                    + NAME_NOTE + " "
                     + "Факты, договорённости и итоги пересказывай точно — ехидной должна быть подача, "
                     + "а не правда. Строго запрещено: мат, угрозы, призывы к травле, шутки про внешность, "
                     + "возраст, семью, здоровье, работу, национальность, религию и политику. "
@@ -126,7 +142,7 @@ public class SummaryService {
     @Value("${summary.min-messages:15}")
     private int minMessages;
 
-    @Value("${summary.max-output-tokens:700}")
+    @Value("${summary.max-output-tokens:1200}")
     private int maxOutputTokens;
 
     /** Стиль саммари: {@code sarcastic} (по умолчанию) или {@code neutral}. */
@@ -182,7 +198,15 @@ public class SummaryService {
 
     /** Саммари одного чата за день. {@code true} — отправлено. */
     public boolean summarizeChat(String chatId, LocalDate day) {
-        if (isDisabled() || alreadySummarized(chatId, day)) {
+        return summarizeChat(chatId, day, false);
+    }
+
+    /**
+     * Саммари одного чата за день. {@code force=true} — переслать заново, даже если
+     * за этот день уже отправляли: старое сообщение удаляется, новое остаётся в чате.
+     */
+    public boolean summarizeChat(String chatId, LocalDate day, boolean force) {
+        if (isDisabled() || (!force && alreadySummarized(chatId, day))) {
             return false;
         }
         LocalDateTime from = day.atStartOfDay();
@@ -197,17 +221,27 @@ public class SummaryService {
         if (summary == null || summary.isBlank()) {
             return false;
         }
-        String text = compose(day, summary);
-        Integer messageId = messageExecutor.sendMessage(chatId, text);
-        if (Objects.isNull(messageId)) {
-            log.warn("summary: чат {} — саммари не доставлено", chatId);
-            return false;
+        List<Integer> sentIds = new ArrayList<>();
+        for (String text : compose(day, summary)) {
+            Integer messageId = messageExecutor.sendMessage(chatId, text);
+            if (Objects.isNull(messageId)) {
+                log.warn("summary: чат {} — саммари не доставлено (часть {})", chatId, sentIds.size() + 1);
+                return false;
+            }
+            sentIds.add(messageId);
         }
-        markSummarized(chatId, day);
+        if (force) {
+            deleteMessages(chatId, previousSummaryIds(chatId, day));
+        }
+        markSummarized(chatId, day, sentIds);
         return true;
     }
 
-    /** Переписка в виде «автор: текст», с обрезкой длинных сообщений и общего объёма. */
+    /**
+     * Переписка в виде «автор [номер]: текст». Номер — порядковый в этом дне: он нужен,
+     * чтобы модель не склеивала разных людей с одинаковыми или похожими именами.
+     * Длинные сообщения обрезаются, общий объём ограничивается.
+     */
     String buildDialog(List<Log> messages) {
         Set<String> userIds = messages.stream()
                 .map(Log::getUserId)
@@ -219,6 +253,7 @@ public class SummaryService {
                 names.put(user.getId(), user.getName());
             }
         }
+        Map<String, Integer> numbers = new LinkedHashMap<>();
         List<String> lines = new ArrayList<>();
         for (Log message : messages) {
             String text = Objects.toString(message.getText(), "").replaceAll("\\s+", " ").trim();
@@ -228,8 +263,14 @@ public class SummaryService {
             if (text.length() > maxMessageChars) {
                 text = text.substring(0, maxMessageChars) + "…";
             }
-            String author = names.getOrDefault(message.getUserId(),
-                    Objects.isNull(message.getUserId()) ? "кто-то" : message.getUserId());
+            String author;
+            if (Objects.isNull(message.getUserId())) {
+                author = "кто-то";
+            } else {
+                numbers.putIfAbsent(message.getUserId(), numbers.size() + 1);
+                author = names.getOrDefault(message.getUserId(), message.getUserId())
+                        + " [" + numbers.get(message.getUserId()) + "]";
+            }
             lines.add(author + ": " + text);
         }
         return capLines(lines);
@@ -257,14 +298,42 @@ public class SummaryService {
 
     private String askModel(String chatId, LocalDate day, String dialog, int messageCount) {
         String userPrompt = "Дата: " + day + ". Сообщений: " + messageCount + ".\n"
-                + "Переписка (каждая строка — «автор: сообщение»):\n" + dialog;
+                + "Переписка (каждая строка — «автор [номер]: сообщение»). "
+                + "Номера в квадратных скобках — разные люди; не путай тёзок и не выводи номера в ответе.\n"
+                + dialog;
+        ModelAnswer answer = request(chatId, userPrompt, maxOutputTokens);
+        if (answer == null || answer.content == null || answer.content.isBlank()) {
+            return null;
+        }
+        if (!"length".equals(answer.finishReason)) {
+            return stripAuthorTags(answer.content);
+        }
+        // Модель упёрлась в max_tokens — ответ оборван на полуслове. Повторяем с запасом.
+        log.warn("summary: чат {} — ответ обрезан по лимиту {} токенов, повторяю с запасом",
+                chatId, maxOutputTokens);
+        String retryPrompt = userPrompt + "\n\nПредыдущий ответ обрезался по лимиту. "
+                + "Верни короче: 6–8 строк, не больше 15 слов в каждой, без вступлений.";
+        ModelAnswer retry = request(chatId, retryPrompt, RETRY_OUTPUT_TOKENS);
+        if (retry != null && retry.content != null && !retry.content.isBlank()) {
+            if ("length".equals(retry.finishReason)) {
+                log.warn("summary: чат {} — ответ снова обрезан, отбрасываю недописанный хвост", chatId);
+                return stripAuthorTags(trimIncomplete(retry.content));
+            }
+            return stripAuthorTags(retry.content);
+        }
+        log.warn("summary: чат {} — повтор не удался, отбрасываю недописанный хвост", chatId);
+        return stripAuthorTags(trimIncomplete(answer.content));
+    }
+
+    /** Один запрос к DeepSeek: ответ и причина остановки генерации. */
+    private ModelAnswer request(String chatId, String userPrompt, int tokens) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("model", model);
         payload.put("messages", List.of(
                 Map.of("role", "system", "content", systemPrompt()),
                 Map.of("role", "user", "content", userPrompt)));
         payload.put("temperature", temperature);
-        payload.put("max_tokens", maxOutputTokens);
+        payload.put("max_tokens", tokens);
         payload.put("stream", false);
 
         HttpHeaders headers = new HttpHeaders();
@@ -274,16 +343,16 @@ public class SummaryService {
             @SuppressWarnings("unchecked")
             Map<String, Object> response = restTemplate.postForObject(
                     baseUrl + "/chat/completions", new HttpEntity<>(payload, headers), Map.class);
-            String content = extractContent(response);
             logUsage(chatId, response);
+            String content = extractContent(response);
+            String finish = finishReason(response);
             if (Objects.isNull(content) || content.isBlank()) {
                 // Частая причина: модель с размышлениями потратила весь max_tokens на
                 // reasoning_content и вернула пустой content (finish_reason=length).
                 log.warn("summary: чат {} — пустой ответ модели (finish_reason={}, reasoning_tokens={})",
-                        chatId, finishReason(response), reasoningTokens(response));
-                return null;
+                        chatId, finish, reasoningTokens(response));
             }
-            return content;
+            return new ModelAnswer(content, finish);
         } catch (HttpStatusCodeException e) {
             // 401/402/429 — ключ, баланс или лимит: повторять бессмысленно, только сообщаем.
             log.warn("summary: чат {} — DeepSeek ответил {}: {}",
@@ -292,6 +361,17 @@ public class SummaryService {
         } catch (Exception e) {
             log.warn("summary: чат {} — ошибка запроса к DeepSeek: {}", chatId, e.getMessage());
             return null;
+        }
+    }
+
+    /** Ответ модели и причина остановки: stop — норма, length — упёрлись в max_tokens. */
+    private static final class ModelAnswer {
+        private final String content;
+        private final String finishReason;
+
+        private ModelAnswer(String content, String finishReason) {
+            this.content = content;
+            this.finishReason = finishReason;
         }
     }
 
@@ -325,8 +405,8 @@ public class SummaryService {
         long input = asLong(usage.get("prompt_tokens"));
         long output = asLong(usage.get("completion_tokens"));
         double cost = (input * PRICE_INPUT + output * PRICE_OUTPUT) / 1_000_000d;
-        log.info("summary: чат {} — токены in={} out={}, примерно ${}", chatId, input, output,
-                String.format("%.5f", cost));
+        log.info("summary: чат {} — токены in={} out={}, finish={}, примерно ${}", chatId, input, output,
+                finishReason(response), String.format("%.5f", cost));
     }
 
     private long asLong(Object value) {
@@ -377,13 +457,78 @@ public class SummaryService {
         return "neutral".equalsIgnoreCase(Objects.toString(style, "").trim());
     }
 
-    private String compose(LocalDate day, String summary) {
+    /** Готовое сообщение (или несколько, если текст не влез в лимит Telegram). */
+    List<String> compose(LocalDate day, String summary) {
         String date = day.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"));
         String header = isNeutralStyle() ? "📊 Саммари за " + date : "🤡 Дневник чата за " + date;
-        String text = header + "\n" + summary.trim();
-        return text.length() > TELEGRAM_MESSAGE_LIMIT
-                ? text.substring(0, TELEGRAM_MESSAGE_LIMIT - 1) + "…"
-                : text;
+        return splitMessage(header + "\n" + summary.trim());
+    }
+
+    /**
+     * Telegram не принимает сообщения длиннее 4000 знаков. Режем по строкам, а не посреди
+     * слова: лучше два сообщения, чем обрубок с многоточием.
+     */
+    List<String> splitMessage(String text) {
+        if (text.length() <= TELEGRAM_MESSAGE_LIMIT) {
+            return List.of(text);
+        }
+        List<String> parts = new ArrayList<>();
+        StringBuilder part = new StringBuilder();
+        for (String line : text.split("\n", -1)) {
+            if (part.length() == TELEGRAM_MESSAGE_LIMIT) {
+                parts.add(part.toString());
+                part.setLength(0);
+            }
+            if (part.length() == 0) {
+                while (line.length() > TELEGRAM_MESSAGE_LIMIT) {
+                    parts.add(line.substring(0, TELEGRAM_MESSAGE_LIMIT));
+                    line = line.substring(TELEGRAM_MESSAGE_LIMIT);
+                }
+                part.append(line);
+                continue;
+            }
+            int room = TELEGRAM_MESSAGE_LIMIT - part.length() - 1;
+            if (line.length() <= room) {
+                part.append('\n').append(line);
+                continue;
+            }
+            if (room > 0) {
+                part.append('\n').append(line, 0, room);
+            }
+            parts.add(part.toString());
+            part.setLength(0);
+            line = line.substring(Math.max(room, 0));
+            while (line.length() > TELEGRAM_MESSAGE_LIMIT) {
+                parts.add(line.substring(0, TELEGRAM_MESSAGE_LIMIT));
+                line = line.substring(TELEGRAM_MESSAGE_LIMIT);
+            }
+            part.append(line);
+        }
+        if (part.length() > 0) {
+            parts.add(part.toString());
+        }
+        return parts;
+    }
+
+    /** Убирает недописанный хвост, если ответ всё-таки оборвался по лимиту токенов. */
+    String trimIncomplete(String text) {
+        String trimmed = Objects.toString(text, "").trim();
+        if (trimmed.isEmpty() || trimmed.matches("(?s).*[.!?…»)\\]\"']$")) {
+            return trimmed;
+        }
+        int end = Math.max(
+                Math.max(trimmed.lastIndexOf('.'), trimmed.lastIndexOf('!')),
+                Math.max(trimmed.lastIndexOf('?'), trimmed.lastIndexOf('…')));
+        if (end > 0) {
+            return trimmed.substring(0, end + 1).trim();
+        }
+        int lineBreak = trimmed.lastIndexOf('\n');
+        return lineBreak > 0 ? trimmed.substring(0, lineBreak).trim() : trimmed;
+    }
+
+    /** Модель иногда повторяет служебные номера авторов — в самом саммари они не нужны. */
+    String stripAuthorTags(String text) {
+        return Objects.toString(text, "").replaceAll("\\s*\\[\\d+]", "").trim();
     }
 
     private boolean isDisabled() {
@@ -395,14 +540,74 @@ public class SummaryService {
         return Objects.nonNull(setting) && day.toString().equals(setting.getSettingValue());
     }
 
-    private void markSummarized(String chatId, LocalDate day) {
-        ChatSettings setting = chatSettingsRepo.findFirstByChatIdAndSettingName(chatId, LAST_DATE_SETTING);
+    /**
+     * id сообщений прошлого саммари за этот же день: сначала из настроек, а если их там
+     * ещё нет (саммари отправлено старой версией) — ищем по заголовку в истории бота.
+     */
+    private List<Integer> previousSummaryIds(String chatId, LocalDate day) {
+        List<Integer> ids = new ArrayList<>();
+        ChatSettings saved = chatSettingsRepo.findFirstByChatIdAndSettingName(chatId, LAST_MESSAGE_SETTING);
+        if (alreadySummarized(chatId, day) && Objects.nonNull(saved)
+                && Objects.nonNull(saved.getSettingValue()) && !saved.getSettingValue().isBlank()) {
+            for (String raw : saved.getSettingValue().split(",")) {
+                try {
+                    ids.add(Integer.valueOf(raw.trim()));
+                } catch (NumberFormatException e) {
+                    log.warn("summary: чат {} — не разобрал id прошлого саммари: {}", chatId, raw);
+                }
+            }
+            if (!ids.isEmpty()) {
+                return ids;
+            }
+        }
+        String date = day.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"));
+        for (Log message : logRepo.findSummaryMessages(chatId,
+                "🤡 Дневник чата за " + date + "%", "📊 Саммари за " + date + "%")) {
+            if (Objects.nonNull(message.getMessageId())) {
+                ids.add(message.getMessageId());
+            }
+        }
+        return ids;
+    }
+
+    private void deleteMessages(String chatId, List<Integer> messageIds) {
+        if (messageIds.isEmpty()) {
+            return;
+        }
+        Long chat = parseChatId(chatId);
+        if (Objects.isNull(chat)) {
+            return;
+        }
+        for (Integer messageId : messageIds) {
+            messageExecutor.deleteMessage(chat, messageId);
+        }
+    }
+
+    private Long parseChatId(String chatId) {
+        try {
+            return Long.valueOf(chatId);
+        } catch (NumberFormatException e) {
+            log.warn("summary: чат {} — id не число, старые сообщения не удалить", chatId);
+            return null;
+        }
+    }
+
+    private void markSummarized(String chatId, LocalDate day, List<Integer> messageIds) {
+        saveSetting(chatId, LAST_DATE_SETTING, day.toString());
+        if (!messageIds.isEmpty()) {
+            saveSetting(chatId, LAST_MESSAGE_SETTING,
+                    messageIds.stream().map(String::valueOf).collect(Collectors.joining(",")));
+        }
+    }
+
+    private void saveSetting(String chatId, String name, String value) {
+        ChatSettings setting = chatSettingsRepo.findFirstByChatIdAndSettingName(chatId, name);
         if (Objects.isNull(setting)) {
             setting = new ChatSettings();
             setting.setChatId(chatId);
-            setting.setSettingName(LAST_DATE_SETTING);
+            setting.setSettingName(name);
         }
-        setting.setSettingValue(day.toString());
+        setting.setSettingValue(value);
         chatSettingsRepo.save(setting);
     }
 

@@ -136,6 +136,18 @@ public interface LogRepo extends JpaRepository<Log, Long> {
                              @Param("from") LocalDateTime from,
                              @Param("to") LocalDateTime to);
 
+    /**
+     * Сообщения саммари в истории бота за конкретную дату — нужны, чтобы при «переслать
+     * заново» убрать старое сообщение, даже если его id ещё не сохранён в настройках.
+     */
+    @Query("select l from Log l where l.chatId = :chatId and l.loggerType = 'bot' "
+            + "and (l.text like :sarcastic or l.text like :neutral) "
+            + "and (l.deleted is null or l.deleted = false) "
+            + "order by l.dateTime desc, l.id desc")
+    List<Log> findSummaryMessages(@Param("chatId") String chatId,
+                                  @Param("sarcastic") String sarcastic,
+                                  @Param("neutral") String neutral);
+
     /** Отображаемые имена для набора id: «Имя Фамилия», ник или сам id. */
     @Query(value = "select id as id, "
             + "coalesce(nullif(trim(coalesce(first_name, '') || ' ' || coalesce(last_name, '')), ''), "

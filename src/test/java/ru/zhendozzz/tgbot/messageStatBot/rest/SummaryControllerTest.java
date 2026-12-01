@@ -26,7 +26,7 @@ class SummaryControllerTest {
         when(currentUserService.isSuperAdmin(any())).thenReturn(false);
         MockHttpServletResponse response = new MockHttpServletResponse();
 
-        String view = controller.runNow("-100", request, response);
+        String view = controller.runNow("-100", false, request, response);
 
         assertThat(view).isNull();
         assertThat(response.getStatus()).isEqualTo(403);
@@ -35,9 +35,19 @@ class SummaryControllerTest {
     @Test
     void redirectsWithResultFlag() throws Exception {
         when(currentUserService.isSuperAdmin(any())).thenReturn(true);
-        when(summaryService.summarizeChat(eq("-100"), any(LocalDate.class))).thenReturn(true);
+        when(summaryService.summarizeChat(eq("-100"), any(LocalDate.class), eq(false))).thenReturn(true);
 
-        String view = controller.runNow("-100", request, new MockHttpServletResponse());
+        String view = controller.runNow("-100", false, request, new MockHttpServletResponse());
+
+        assertThat(view).isEqualTo("redirect:/app/chat-settings/-100?summary=sent");
+    }
+
+    @Test
+    void forceResendPassesFlag() throws Exception {
+        when(currentUserService.isSuperAdmin(any())).thenReturn(true);
+        when(summaryService.summarizeChat(eq("-100"), any(LocalDate.class), eq(true))).thenReturn(true);
+
+        String view = controller.runNow("-100", true, request, new MockHttpServletResponse());
 
         assertThat(view).isEqualTo("redirect:/app/chat-settings/-100?summary=sent");
     }

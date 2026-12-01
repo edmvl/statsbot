@@ -4,6 +4,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import ru.zhendozzz.tgbot.messageStatBot.service.CurrentUserService;
 import ru.zhendozzz.tgbot.messageStatBot.service.SummaryService;
 
@@ -30,6 +31,7 @@ public class SummaryController {
 
     @PostMapping("/{chatId}")
     public String runNow(@PathVariable String chatId,
+                         @RequestParam(value = "force", required = false, defaultValue = "false") boolean force,
                          HttpServletRequest request,
                          HttpServletResponse response) throws IOException {
         if (!currentUserService.isSuperAdmin(request)) {
@@ -39,7 +41,7 @@ public class SummaryController {
         }
         boolean sent = false;
         try {
-            sent = summaryService.summarizeChat(chatId, LocalDate.now().minusDays(1));
+            sent = summaryService.summarizeChat(chatId, LocalDate.now().minusDays(1), force);
         } catch (Exception e) {
             // Причина уже в логах сервиса; админу показываем «не отправлено».
         }

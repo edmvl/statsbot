@@ -7,6 +7,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestTemplate;
+import ru.zhendozzz.tgbot.messageStatBot.dto.UserNameDto;
 import ru.zhendozzz.tgbot.messageStatBot.entity.ChatSettings;
 import ru.zhendozzz.tgbot.messageStatBot.entity.Log;
 import ru.zhendozzz.tgbot.messageStatBot.message_executor.MessageExecutor;
@@ -21,9 +22,10 @@ import java.util.List;
 import static org.hamcrest.Matchers.containsString;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -52,7 +54,7 @@ class SummaryServiceTest {
         ReflectionTestUtils.setField(service, "maxInputChars", 20_000);
         ReflectionTestUtils.setField(service, "maxMessageChars", 300);
         ReflectionTestUtils.setField(service, "minMessages", 15);
-        ReflectionTestUtils.setField(service, "maxOutputTokens", 700);
+        ReflectionTestUtils.setField(service, "maxOutputTokens", 1200);
         ReflectionTestUtils.setField(service, "temperature", 0.9);
         return service;
     }
@@ -73,6 +75,23 @@ class SummaryServiceTest {
             result.add(log);
         }
         return result;
+    }
+
+    private ChatSettings setting(String name, String value) {
+        ChatSettings setting = new ChatSettings();
+        setting.setChatId(CHAT);
+        setting.setSettingName(name);
+        setting.setSettingValue(value);
+        return setting;
+    }
+
+    private Log message(String userId, String text) {
+        Log log = new Log();
+        log.setChatId(CHAT);
+        log.setUserId(userId);
+        log.setText(text);
+        log.setDateTime(DAY.atTime(10, 0));
+        return log;
     }
 
     @Test
@@ -121,6 +140,7 @@ class SummaryServiceTest {
                 .andExpect(content().string(containsString("чуваш")))
                 .andExpect(content().string(containsString("кличк")))
                 .andExpect(content().string(containsString("не пропускай")))
+                .andExpect(content().string(containsString("разные люди")))
                 .andRespond(withSuccess("{\"choices\":[{\"message\":{\"content\":\"• Обсудили поездку\"}}],"
                         + "\"usage\":{\"prompt_tokens\":1200,\"completion_tokens\":80}}", MediaType.APPLICATION_JSON));
 
@@ -135,10 +155,75 @@ class SummaryServiceTest {
                 .doesNotContain("Больше всех строчили")
                 .doesNotContain("Активнее всех");
 
-        ArgumentCaptor<ChatSettings> saved = ArgumentCaptor.forClass(ChatSettings.class);
-        verify(chatSettingsRepo).save(saved.capture());
-        assertThat(saved.getValue().getSettingName()).isEqualTo(SummaryService.LAST_DATE_SETTING);
-        assertThat(saved.getValue().getSettingValue()).isEqualTo(DAY.toString());
+        verify(chatSettingsRepo, atLeastOnce()).save(argThat(setting ->
+                SummaryService.LAST_DATE_SETTING.equals(setting.getSettingName())
+                        && DAY.toString().equals(setting.getSettingValue())));
+        verify(chatSettingsRepo, atLeastOnce()).save(argThat(setting ->
+                SummaryService.LAST_MESSAGE_SETTING.equals(setting.getSettingName())
+                        && "10".equals(setting.getSettingValue())));
+    }
+
+    @Test
+    void retriesWhenModelHitsTokenLimit() {
+        SummaryService service = service();
+        MockRestServiceServer server = server(service);
+        when(logRepo.findForSummary(eq(CHAT), any(), any())).thenReturn(messages(20));
+        when(messageExecutor.sendMessage(eq(CHAT), anyString())).thenReturn(10);
+        server.expect(requestTo("https://api.deepseek.com/chat/completions"))
+                .andRespond(withSuccess("{\"choices\":[{\"message\":{\"content\":\"• Обрыв на полусло\"},"
+                        + "\"finish_reason\":\"length\"}]}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://api.deepseek.com/chat/completions"))
+                .andRespond(withSuccess("{\"choices\":[{\"message\":{\"content\":\"• Полное саммари\"},"
+                        + "\"finish_reason\":\"stop\"}]}", MediaType.APPLICATION_JSON));
+
+        assertThat(service.summarizeChat(CHAT, DAY)).isTrue();
+        server.verify();
+
+        ArgumentCaptor<String> text = ArgumentCaptor.forClass(String.class);
+        verify(messageExecutor).sendMessage(eq(CHAT), text.capture());
+        assertThat(text.getValue()).contains("Полное саммари").doesNotContain("Обрыв");
+    }
+
+    @Test
+    void forceResendDeletesPreviousSummary() {
+        SummaryService service = service();
+        MockRestServiceServer server = server(service);
+        when(logRepo.findForSummary(eq(CHAT), any(), any())).thenReturn(messages(20));
+        when(messageExecutor.sendMessage(eq(CHAT), anyString())).thenReturn(99);
+        when(chatSettingsRepo.findFirstByChatIdAndSettingName(CHAT, SummaryService.LAST_DATE_SETTING))
+                .thenReturn(setting(SummaryService.LAST_DATE_SETTING, DAY.toString()));
+        when(chatSettingsRepo.findFirstByChatIdAndSettingName(CHAT, SummaryService.LAST_MESSAGE_SETTING))
+                .thenReturn(setting(SummaryService.LAST_MESSAGE_SETTING, "77,78"));
+        server.expect(requestTo("https://api.deepseek.com/chat/completions"))
+                .andRespond(withSuccess("{\"choices\":[{\"message\":{\"content\":\"• Новое саммари\"}}]}",
+                        MediaType.APPLICATION_JSON));
+
+        assertThat(service.summarizeChat(CHAT, DAY, true)).isTrue();
+
+        verify(messageExecutor).deleteMessage(Long.valueOf(CHAT), 77);
+        verify(messageExecutor).deleteMessage(Long.valueOf(CHAT), 78);
+    }
+
+    @Test
+    void forceResendFindsLegacySummaryInBotHistory() {
+        SummaryService service = service();
+        MockRestServiceServer server = server(service);
+        when(logRepo.findForSummary(eq(CHAT), any(), any())).thenReturn(messages(20));
+        when(messageExecutor.sendMessage(eq(CHAT), anyString())).thenReturn(99);
+        when(chatSettingsRepo.findFirstByChatIdAndSettingName(CHAT, SummaryService.LAST_DATE_SETTING))
+                .thenReturn(setting(SummaryService.LAST_DATE_SETTING, DAY.toString()));
+        when(chatSettingsRepo.findFirstByChatIdAndSettingName(CHAT, SummaryService.LAST_MESSAGE_SETTING))
+                .thenReturn(null);
+        Log legacy = new Log();
+        legacy.setMessageId(55);
+        when(logRepo.findSummaryMessages(eq(CHAT), anyString(), anyString())).thenReturn(List.of(legacy));
+        server.expect(requestTo("https://api.deepseek.com/chat/completions"))
+                .andRespond(withSuccess("{\"choices\":[{\"message\":{\"content\":\"• Новое саммари\"}}]}",
+                        MediaType.APPLICATION_JSON));
+
+        assertThat(service.summarizeChat(CHAT, DAY, true)).isTrue();
+
+        verify(messageExecutor).deleteMessage(Long.valueOf(CHAT), 55);
     }
 
     @Test
@@ -209,7 +294,7 @@ class SummaryServiceTest {
     @Test
     void dialogKeepsAuthorAndTruncatesLongMessages() {
         SummaryService service = service();
-        when(logRepo.findNamesByIds(anyList())).thenReturn(List.of());
+        when(logRepo.findNamesByIds(any())).thenReturn(List.of());
         Log longMessage = new Log();
         longMessage.setChatId(CHAT);
         longMessage.setUserId("42");
@@ -223,8 +308,50 @@ class SummaryServiceTest {
 
         String dialog = service.buildDialog(List.of(longMessage, shortMessage));
 
-        assertThat(dialog).contains("42: ").contains("короткое");
-        assertThat(dialog.lines().findFirst().orElse("")).hasSizeLessThanOrEqualTo(305);
+        assertThat(dialog).contains("42 [1]: ").contains("короткое");
+        assertThat(dialog.lines().findFirst().orElse(""))
+                .startsWith("42 [1]: ")
+                .hasSizeLessThanOrEqualTo(310);
+    }
+
+    @Test
+    void dialogNumbersAuthorsSoNamesakesAreNotMerged() {
+        SummaryService service = service();
+        UserNameDto first = mock(UserNameDto.class);
+        when(first.getId()).thenReturn("1");
+        when(first.getName()).thenReturn("Evgeniy Dmitriev");
+        UserNameDto second = mock(UserNameDto.class);
+        when(second.getId()).thenReturn("2");
+        when(second.getName()).thenReturn("Evgenii");
+        when(logRepo.findNamesByIds(any())).thenReturn(List.of(first, second));
+
+        String dialog = service.buildDialog(List.of(
+                message("1", "я в Чебоксарах"),
+                message("2", "а я в Урмарах")));
+
+        assertThat(dialog)
+                .contains("Evgeniy Dmitriev [1]: я в Чебоксарах")
+                .contains("Evgenii [2]: а я в Урмарах");
+    }
+
+    @Test
+    void splitsLongSummaryIntoTelegramParts() {
+        SummaryService service = service();
+
+        List<String> parts = service.compose(DAY, "я".repeat(5000));
+
+        assertThat(parts).hasSize(2);
+        assertThat(parts).allMatch(part -> part.length() <= 4000);
+    }
+
+    @Test
+    void trimsBrokenTailAndServiceTags() {
+        SummaryService service = service();
+
+        assertThat(service.trimIncomplete("• Первая строка.\n• Вторая оборва"))
+                .isEqualTo("• Первая строка.");
+        assertThat(service.trimIncomplete("• Готово!")).isEqualTo("• Готово!");
+        assertThat(service.stripAuthorTags("Иванов [2] опять [3]")).isEqualTo("Иванов опять");
     }
 
     @Test

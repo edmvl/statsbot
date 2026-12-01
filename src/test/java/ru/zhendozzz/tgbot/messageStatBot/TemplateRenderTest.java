@@ -180,6 +180,24 @@ class TemplateRenderTest {
     }
 
     @Test
+    void rendersSummaryResendButtonForSuperAdmin() {
+        TemplateEngine engine = engine();
+        WebContext context = webContext();
+        baseVars(context);
+        context.setVariable("settings", List.of(
+                new ChatSettingsController.ChatSettingView("enable_summary", true)));
+        context.setVariable("superAdmin", true);
+        context.setVariable("lastSummaryDate", "2026-12-01");
+
+        String html = engine.process("chat-settings", context);
+
+        assertThat(html)
+                .contains("Сделать сейчас")
+                .contains("Переслать заново")
+                .contains("name=\"force\" value=\"true\"");
+    }
+
+    @Test
     void rendersIndexWithoutAdminAttributes() {
         // Так index.html рендерится как welcome-page для "/" — с пустой моделью.
         TemplateEngine engine = engine();
