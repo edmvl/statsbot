@@ -547,7 +547,10 @@
             current = null;
             selectedPair = null;
         }
-        window.location.href = '/app/games';
+        // Даём WebSocket отправить leave до перехода.
+        setTimeout(function () {
+            window.location.href = '/app/games';
+        }, 120);
     }
 
     function openInviteModal() {
