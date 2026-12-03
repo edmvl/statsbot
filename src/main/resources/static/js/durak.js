@@ -95,7 +95,7 @@
                 myName = message.name || '';
                 break;
             case 'lobby':
-                renderLobby(message.rooms || []);
+                renderLobby(message.rooms || [], message.playing || []);
                 if (!current && autoJoin) {
                     const roomId = autoJoin;
                     autoJoin = null;
@@ -118,7 +118,8 @@
         }
     }
 
-    function renderLobby(rooms) {
+    function renderLobby(rooms, playing) {
+        renderBusy(playing || []);
         const list = $('rooms');
         list.innerHTML = '';
         if (!rooms.length) {
@@ -139,6 +140,9 @@
                 const desc = document.createElement('span');
                 desc.className = 'room-item-desc';
                 desc.textContent = 'Создатель: ' + room.creatorName + ' · ' + room.players + '/' + room.maxPlayers;
+                if (room.playerNames && room.playerNames.length) {
+                    desc.textContent += ' · ' + room.playerNames.join(', ');
+                }
                 main.appendChild(title);
                 main.appendChild(desc);
 
@@ -159,6 +163,54 @@
         if (!current) {
             showLobby();
         }
+    }
+
+    function renderBusy(playing) {
+        const list = $('busyList');
+        list.innerHTML = '';
+        if (!playing.length) {
+            const empty = document.createElement('p');
+            empty.className = 'empty';
+            empty.textContent = 'Пока никто не играет.';
+            list.appendChild(empty);
+            return;
+        }
+        playing.forEach(function (room) {
+            const item = document.createElement('div');
+            item.className = 'busy-item';
+
+            const head = document.createElement('div');
+            head.className = 'busy-head';
+            const title = document.createElement('span');
+            title.className = 'busy-title';
+            title.textContent = room.name;
+            const count = document.createElement('span');
+            count.className = 'busy-count';
+            const players = room.players || [];
+            const online = players.filter(function (player) {
+                return player.connected;
+            }).length;
+            count.textContent = players.length + '/' + room.maxPlayers + ' · онлайн ' + online;
+            head.appendChild(title);
+            head.appendChild(count);
+            item.appendChild(head);
+
+            const names = document.createElement('div');
+            names.className = 'busy-players';
+            players.forEach(function (player) {
+                const row = document.createElement('span');
+                row.className = 'busy-player' + (player.connected ? ' online' : '');
+                const dot = document.createElement('span');
+                dot.className = 'online-dot';
+                const name = document.createElement('span');
+                name.textContent = player.name;
+                row.appendChild(dot);
+                row.appendChild(name);
+                names.appendChild(row);
+            });
+            item.appendChild(names);
+            list.appendChild(item);
+        });
     }
 
     function renderState() {

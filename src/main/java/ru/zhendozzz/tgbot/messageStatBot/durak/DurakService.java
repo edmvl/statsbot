@@ -274,16 +274,52 @@ public class DurakService {
     public Map<String, Object> lobby() {
         List<Map<String, Object>> list = waitingRooms().stream().map(room -> {
             Map<String, Object> item = new LinkedHashMap<>();
-            item.put("id", room.id);
-            item.put("name", room.name);
-            item.put("creatorName", creatorName(room));
-            item.put("players", room.players.size());
-            item.put("maxPlayers", room.maxPlayers);
+            int online;
+            List<String> names;
+            synchronized (room) {
+                online = (int) room.players.stream().filter(player -> player.connected).count();
+                names = room.players.stream().map(player -> player.name).collect(Collectors.toList());
+                item.put("id", room.id);
+                item.put("name", room.name);
+                item.put("creatorName", creatorName(room));
+                item.put("players", room.players.size());
+                item.put("maxPlayers", room.maxPlayers);
+            }
+            item.put("online", online);
+            item.put("playerNames", names);
             return item;
         }).collect(Collectors.toList());
+
+        List<Map<String, Object>> playing = rooms.values().stream()
+                .filter(room -> room.status == DurakRoom.Status.PLAYING)
+                .sorted((a, b) -> Long.compare(a.createdAt, b.createdAt))
+                .map(room -> {
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    synchronized (room) {
+                        item.put("id", room.id);
+                        item.put("name", room.name);
+                        item.put("creatorName", creatorName(room));
+                        item.put("maxPlayers", room.maxPlayers);
+                        List<Map<String, Object>> players = room.players.stream().map(player -> {
+                            Map<String, Object> view = new LinkedHashMap<>();
+                            view.put("id", player.id);
+                            view.put("name", player.name);
+                            view.put("connected", player.connected);
+                            view.put("out", player.out);
+                            return view;
+                        }).collect(Collectors.toList());
+                        item.put("players", players);
+                        item.put("online", players.stream()
+                                .filter(player -> Boolean.TRUE.equals(player.get("connected")))
+                                .count());
+                    }
+                    return item;
+                }).collect(Collectors.toList());
+
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("t", "lobby");
         result.put("rooms", list);
+        result.put("playing", playing);
         return result;
     }
 

@@ -3,6 +3,7 @@ package ru.zhendozzz.tgbot.messageStatBot.durak;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -10,6 +11,20 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class DurakServiceTest {
 
     private final DurakService service = new DurakService();
+
+    @Test
+    void lobbyShowsPlayingRoomsAndOnlinePlayers() {
+        DurakRoom room = room(2);
+        room.players.get(0).connected = true;
+        room.players.get(1).connected = false;
+
+        List<Map<String, Object>> playing = (List<Map<String, Object>>) service.lobby().get("playing");
+
+        assertThat(playing).hasSize(1);
+        assertThat(playing.get(0).get("id")).isEqualTo(room.id);
+        assertThat(playing.get(0).get("online")).isEqualTo(1L);
+        assertThat((List<?>) playing.get(0).get("players")).hasSize(2);
+    }
 
     @Test
     void cardBeatsHigherSameSuitAndTrump() {

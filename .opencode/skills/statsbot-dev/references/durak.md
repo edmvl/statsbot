@@ -69,6 +69,15 @@ id игрока берётся из подписи, query `userId` не испо
 свободное место; сверху резервируется `--game-safe-top` под системные кнопки Telegram.
 `requestFullscreen()` вызывается только на android/ios, на ПК игра не разворачивается.
 
+## Уведомления и занятые столы
+
+- Итог партии шлёт `DurakNotifyService`: сначала в `durak.system-chat-id`
+  (`DURAK_SYSTEM_CHAT_ID`), если он задан; иначе — в чат, куда отправили первое
+  приглашение (`room.resultChatId`). Без приглашения и без env сообщение не уходит.
+- В лобби `lobby()` отдаёт `playing` — столы в статусе `PLAYING` со списком игроков
+  и `connected`; UI показывает блок «Сейчас играют» с зелёными точками онлайна.
+  Обновляется на join/start/leave/disconnect.
+
 ## Очки и топ
 
 - Таблица `durak_score` (`user_id`, `user_name`, `points`, `wins`, `games`, `updated_at`).

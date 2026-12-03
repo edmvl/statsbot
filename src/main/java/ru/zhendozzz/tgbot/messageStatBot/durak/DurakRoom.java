@@ -38,6 +38,9 @@ public class DurakRoom {
     public boolean scored;
     /** В какие чаты уже отправляли приглашение (чтобы не спамить). */
     public final List<String> invitedChats = new ArrayList<>();
+    /** Чат, куда бот сообщит итог партии (первый, куда отправили приглашение). */
+    public String resultChatId;
+    public boolean resultNotified;
     public final List<String> log = new ArrayList<>();
     public final long createdAt = System.currentTimeMillis();
     public long finishedAt;

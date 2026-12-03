@@ -168,6 +168,9 @@ public class DurakController {
         }
         synchronized (room) {
             room.invitedChats.add(chatId);
+            if (Objects.isNull(room.resultChatId)) {
+                room.resultChatId = chatId;
+            }
         }
         return Map.of("ok", true, "chatName", chatName);
     }

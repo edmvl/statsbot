@@ -79,6 +79,7 @@ class DurakControllerTest {
         InlineKeyboardMarkup markup = (InlineKeyboardMarkup) message.getReplyMarkup();
         assertThat(markup.getKeyboard().get(0).get(0).getUrl())
                 .isEqualTo("https://t.me/test_bot?startapp=durak_R1");
+        assertThat(room.resultChatId).isEqualTo("-100");
     }
 
     @Test

@@ -1750,3 +1750,61 @@ body.in-game .table-cards {
         top: 58px;
     }
 }
+
+.busy-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.busy-item {
+    padding: 9px 11px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--soft);
+}
+
+.busy-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.busy-title {
+    font-weight: 700;
+}
+
+.busy-count {
+    color: var(--muted);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.busy-players {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px 10px;
+    margin-top: 5px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.busy-player {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.online-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--muted);
+    opacity: 0.45;
+}
+
+.busy-player.online .online-dot {
+    background: var(--good);
+    opacity: 1;
+}

@@ -26,13 +26,16 @@ public class DurakWebSocketHandler extends TextWebSocketHandler {
 
     private final DurakService service;
     private final DurakScoreService scoreService;
+    private final DurakNotifyService notifyService;
     private final LogRepo logRepo;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final Map<String, Client> clients = new ConcurrentHashMap<>();
 
-    public DurakWebSocketHandler(DurakService service, DurakScoreService scoreService, LogRepo logRepo) {
+    public DurakWebSocketHandler(DurakService service, DurakScoreService scoreService,
+                                 DurakNotifyService notifyService, LogRepo logRepo) {
         this.service = service;
         this.scoreService = scoreService;
+        this.notifyService = notifyService;
         this.logRepo = logRepo;
     }
 
@@ -156,12 +159,18 @@ public class DurakWebSocketHandler extends TextWebSocketHandler {
         DurakRoom room = currentRoom(client);
         service.attack(room.id, client.userId, node.path("card").asText(""));
         pushRoom(room);
+        if (room.status == DurakRoom.Status.FINISHED) {
+            sendLobby();
+        }
     }
 
     private void defend(Client client, JsonNode node) {
         DurakRoom room = currentRoom(client);
         service.defend(room.id, client.userId, node.path("index").asInt(-1), node.path("card").asText(""));
         pushRoom(room);
+        if (room.status == DurakRoom.Status.FINISHED) {
+            sendLobby();
+        }
     }
 
     private void take(Client client) {
@@ -226,6 +235,11 @@ public class DurakWebSocketHandler extends TextWebSocketHandler {
             scoreService.awardIfFinished(room);
         } catch (Exception e) {
             log.warn("durak: не удалось начислить очки за партию {}: {}", room.id, e.getMessage());
+        }
+        try {
+            notifyService.notifyResult(room);
+        } catch (Exception e) {
+            log.warn("durak: не удалось отправить итог партии {}: {}", room.id, e.getMessage());
         }
         for (Client client : clients.values()) {
             if (room.id.equals(client.roomId)) {
