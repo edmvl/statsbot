@@ -1577,7 +1577,7 @@ body.in-game #finished .panel {
     max-width: 560px;
 }
 
-/* Колода стоит вертикально, козырь лежит под ней горизонтально — буквой Т. */
+/* Колода стоит вертикально по центру, козырь лежит горизонтально под ней — буквой Т. */
 .deck-zone {
     width: 68px;
     right: 4px;
@@ -1590,7 +1590,7 @@ body.in-game #finished .panel {
 .deck-rotor {
     position: relative;
     width: 64px;
-    height: 106px;
+    height: 104px;
     flex: 0 0 auto;
 }
 
@@ -1599,19 +1599,20 @@ body.in-game #finished .panel {
     left: 0;
     top: 0;
     width: 64px;
-    height: 106px;
+    height: 104px;
     transform: none;
 }
 
 .deck-rotor .deck-card {
     position: absolute;
-    left: 0;
+    left: 9px;
     top: 0;
+    z-index: 2;
 }
 
 .deck-rotor .trump-under {
     position: absolute;
-    left: -4px;
+    left: 64px;
     top: 58px;
     transform: rotate(90deg);
     transform-origin: top left;
@@ -1639,13 +1640,13 @@ body.in-game .table-cards {
     }
 
     .deck-rotor {
-        width: 62px;
-        height: 106px;
+        width: 64px;
+        height: 104px;
     }
 
     .deck-rotor .deck-stack {
-        width: 62px;
-        height: 106px;
+        width: 64px;
+        height: 104px;
     }
 }
 
@@ -1660,17 +1661,21 @@ body.in-game .table-cards {
 
     .deck-rotor {
         width: 60px;
-        height: 100px;
+        height: 96px;
     }
 
     .deck-rotor .deck-stack {
         width: 60px;
-        height: 100px;
+        height: 96px;
+    }
+
+    .deck-rotor .deck-card {
+        left: 9px;
     }
 
     .deck-rotor .trump-under {
-        left: -4px;
-        top: 54px;
+        left: 59px;
+        top: 48px;
     }
 
     .fullscreen-btn {
