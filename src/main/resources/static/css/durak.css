@@ -1020,6 +1020,10 @@ button.card {
     gap: 8px;
 }
 
+.seats-side:empty {
+    display: none;
+}
+
 .table-felt {
     position: relative;
     left: auto;
@@ -1458,5 +1462,180 @@ body {
         width: 34px;
         height: 34px;
         font-size: 19px;
+    }
+}
+
+/* ------------------- v4: только стол, статичный экран, колода под 90° ------------------- */
+
+.fullscreen-btn {
+    position: fixed;
+    right: 10px;
+    top: 10px;
+    z-index: 20;
+}
+
+body.in-game {
+    max-width: none;
+    height: 100dvh;
+    overflow: hidden;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+}
+
+body.in-game main {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+body.in-game #room {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    height: auto;
+}
+
+body.in-game #tableWrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+body.in-game .table-area {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+body.in-game .table-middle {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+body.in-game .table-felt {
+    height: 100%;
+    min-height: 0;
+}
+
+body.in-game .table-cards {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+}
+
+body.in-game .my-seat {
+    flex: 0 0 auto;
+}
+
+body.in-game .status {
+    flex: 0 0 auto;
+    margin: 4px 0 0;
+}
+
+body.in-game .hand-block {
+    flex: 0 0 auto;
+    min-height: 0;
+}
+
+body.in-game .hand {
+    max-height: 104px;
+    padding: 6px 2px 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+body.in-game .hand::-webkit-scrollbar {
+    display: none;
+}
+
+body.in-game .actions {
+    flex: 0 0 auto;
+    margin: 4px 0 0;
+}
+
+body.in-game #waiting,
+body.in-game #finished {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+body.in-game #waiting .panel,
+body.in-game #finished .panel {
+    width: 100%;
+    max-width: 560px;
+}
+
+/* Колода и козырь лежат горизонтально: весь блок повёрнут на 90°. */
+.deck-zone {
+    width: 100px;
+    right: 4px;
+    bottom: 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.deck-rotor {
+    position: relative;
+    width: 94px;
+    height: 70px;
+    flex: 0 0 auto;
+}
+
+.deck-rotor .deck-stack {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%) rotate(90deg);
+}
+
+body.in-game .table-cards {
+    padding-right: 104px;
+}
+
+@media (max-width: 620px) {
+    body.in-game .table-cards {
+        padding-right: 98px;
+    }
+
+    .deck-zone {
+        width: 96px;
+    }
+
+    .deck-rotor {
+        width: 90px;
+        height: 66px;
+    }
+}
+
+@media (max-width: 430px) {
+    body.in-game .table-cards {
+        padding-right: 88px;
+    }
+
+    .deck-zone {
+        width: 88px;
+    }
+
+    .deck-rotor {
+        width: 82px;
+        height: 58px;
+    }
+
+    .fullscreen-btn {
+        right: 8px;
+        top: 8px;
     }
 }

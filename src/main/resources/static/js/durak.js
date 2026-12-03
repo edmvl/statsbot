@@ -167,15 +167,11 @@
             return;
         }
         const room = current.room;
+        document.body.classList.add('in-game');
         if (currentRoomId !== room.id) {
             currentRoomId = room.id;
             previousTableCards = new Set();
         }
-        $('roomName').textContent = room.name || ('Стол ' + room.id);
-        $('roomCode').textContent = 'Комната ' + room.id;
-        $('trumpStat').textContent = current.trumpCard ? 'Козырь: ' + cardText(current.trumpCard) : 'Козырь: —';
-        $('deckStat').textContent = 'Колода: ' + current.deckCount;
-        $('discardStat').textContent = 'Сброс: ' + current.discardCount;
 
         $('lobby').hidden = true;
         $('room').hidden = false;
@@ -192,7 +188,6 @@
             renderDeck();
             renderHand();
             renderStatus();
-            renderLog();
         } else {
             renderFinished();
             loadTop();
@@ -369,7 +364,10 @@
             back.classList.add('deck-card');
             stack.appendChild(back);
         }
-        zone.appendChild(stack);
+        const rotor = document.createElement('div');
+        rotor.className = 'deck-rotor';
+        rotor.appendChild(stack);
+        zone.appendChild(rotor);
 
         const count = document.createElement('span');
         count.className = 'deck-count';
@@ -387,7 +385,6 @@
         const hand = $('myHand');
         hand.innerHTML = '';
         const cards = (current.you && current.you.hand) || [];
-        $('handCount').textContent = cards.length ? '(' + cards.length + ')' : '';
         cards.forEach(function (cardId) {
             const playable = isPlayable(cardId);
             const el = makeCard(cardId, {playable: playable, interactive: true});
@@ -467,12 +464,6 @@
         }
     }
 
-    function renderLog() {
-        const log = $('log');
-        log.textContent = (current.log || []).join('\n');
-        log.scrollTop = log.scrollHeight;
-    }
-
     function renderFinished() {
         const loser = current.loserId;
         const title = $('finishTitle');
@@ -534,6 +525,7 @@
     }
 
     function showLobby() {
+        document.body.classList.remove('in-game');
         $('lobby').hidden = false;
         $('room').hidden = true;
         $('waiting').hidden = true;
@@ -727,6 +719,11 @@
         if (!tg) {
             return;
         }
+        const mobile = tg.platform === 'android' || tg.platform === 'ios';
+        if (!mobile) {
+            // На ПК/вебе игру не разворачиваем на весь экран.
+            return;
+        }
         try {
             if (typeof tg.disableVerticalSwipes === 'function') {
                 tg.disableVerticalSwipes();
@@ -766,11 +763,22 @@
         if (typeof tg.ready === 'function') {
             tg.ready();
         }
-        if (typeof tg.expand === 'function') {
+        const mobile = tg.platform === 'android' || tg.platform === 'ios';
+        if (mobile && typeof tg.expand === 'function') {
             tg.expand();
         }
         setupFullscreen();
     }
+
+    // Свою кнопку «Назад» не показываем: в Telegram остаётся только системная.
+    function removeInjectedBackButton() {
+        const button = document.getElementById('app-back-btn');
+        if (button) {
+            button.remove();
+        }
+    }
+    document.addEventListener('DOMContentLoaded', removeInjectedBackButton);
+    setTimeout(removeInjectedBackButton, 300);
 
     setInterval(function () {
         if (ws && ws.readyState === WebSocket.OPEN) {
