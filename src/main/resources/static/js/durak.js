@@ -21,6 +21,14 @@
 
     function startParam() {
         try {
+            const fromQuery = new URLSearchParams(location.search).get('room');
+            if (fromQuery) {
+                return fromQuery;
+            }
+        } catch (e) {
+            // ignore
+        }
+        try {
             const value = tg && tg.initDataUnsafe ? tg.initDataUnsafe.start_param : null;
             return value && value.indexOf('durak_') === 0 ? value.substring(6) : null;
         } catch (e) {

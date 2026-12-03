@@ -76,8 +76,11 @@ id игрока берётся из подписи, query `userId` не испо
 В комнате кнопка «Пригласить в чат» открывает выбор **чатов, где бот состоит**
 (список из `log`, только группы/каналы). `POST /app/durak/invite` проверяет, что игрок
 сам состоит в выбранном чате, и отправляет сообщение **от имени бота** с URL-кнопкой
-`https://t.me/<bot>?startapp=durak_<roomId>`. Открытие по ссылке передаёт
-`start_param=durak_<roomId>`; `durak.js` автоматически отправляет `join`.
+`https://t.me/<bot>?startapp=durak_<roomId>`. Telegram открывает **главную** страницу
+Mini App; `static/js/startapp.js` на `/app` читает `start_param` и редиректит на
+`/app/durak?room=<roomId>` (cookie с initData уже поставлена `app-back.js`).
+Открытие по ссылке передаёт `start_param=durak_<roomId>`; `durak.js` автоматически
+отправляет `join` (или берёт `?room=` из URL).
 Инлайн-режим `durak_<id>` остался как запасной способ поделиться, но основной путь —
 кнопка бота.
 
