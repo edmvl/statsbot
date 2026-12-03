@@ -2,6 +2,10 @@ package ru.zhendozzz.tgbot.messageStatBot.util.enums;
 
 import lombok.Getter;
 
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.stream.Stream;
+
 public enum BotCommands {
 
     START_COMMAND("/start", ""),
@@ -31,5 +35,18 @@ public enum BotCommands {
     BotCommands(String command, String explainer) {
         this.command = command;
         this.explainer = explainer;
+    }
+
+    /** Сообщение начинается с команды бота (включая названия знаков зодиака). */
+    public static boolean isCommand(String text) {
+        if (text == null || text.isBlank()) {
+            return false;
+        }
+        String normalized = text.trim().toLowerCase(Locale.ROOT);
+        return Stream.concat(
+                        Arrays.stream(values()).map(BotCommands::getCommand),
+                        Arrays.stream(HoroscopeEnum.values()).map(HoroscopeEnum::getName))
+                .map(command -> command.toLowerCase(Locale.ROOT))
+                .anyMatch(normalized::startsWith);
     }
 }

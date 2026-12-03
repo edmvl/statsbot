@@ -7,7 +7,6 @@ import ru.zhendozzz.tgbot.messageStatBot.service.NeedProcessMessage;
 import ru.zhendozzz.tgbot.messageStatBot.service.CommandExecutable;
 import ru.zhendozzz.tgbot.messageStatBot.util.enums.BotCommands;
 import ru.zhendozzz.tgbot.messageStatBot.util.enums.FileTypes;
-import ru.zhendozzz.tgbot.messageStatBot.util.enums.HoroscopeEnum;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
@@ -26,14 +25,11 @@ import org.telegram.telegrambots.meta.api.objects.stickers.Sticker;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 @Component
 @Slf4j
@@ -96,8 +92,7 @@ public class MessageHandler implements Handler<Update> {
                 .build();
         // Служебные события не являются командами и не должны запускать обработчики команд.
         // Команды из отредактированных сообщений тоже не выполняем.
-        if (!serviceMessage && !edited
-                && getAllBotCommands().stream().anyMatch(s -> messageDTO.getUserText().toLowerCase(Locale.ROOT).startsWith(s.toLowerCase()))) {
+        if (!serviceMessage && !edited && BotCommands.isCommand(messageDTO.getUserText())) {
             commandExecutables.forEach(service -> service.executeCommand(messageDTO, update));
         }
         needProcessMessages.forEach(service -> service.processMessage(messageDTO, update));
@@ -209,12 +204,6 @@ public class MessageHandler implements Handler<Update> {
             return "@" + userName;
         }
         return String.valueOf(user.getId());
-    }
-
-    private List<String> getAllBotCommands() {
-        List<String> s1 = Arrays.stream(BotCommands.values()).map(BotCommands::getCommand).toList();
-        List<String> s2 = Arrays.stream(HoroscopeEnum.values()).map(HoroscopeEnum::getName).toList();
-        return Stream.concat(s1.stream(), s2.stream()).toList();
     }
 
     private FileDto getFile(Message message) {

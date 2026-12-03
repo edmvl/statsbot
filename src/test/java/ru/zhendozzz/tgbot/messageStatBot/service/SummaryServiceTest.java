@@ -259,7 +259,10 @@ class SummaryServiceTest {
     void alwaysUsesSarcasticPrompt() {
         SummaryService service = service();
 
-        assertThat(service.systemPrompt()).contains("ехидный летописец");
+        assertThat(service.systemPrompt())
+                .contains("ехидный летописец")
+                .contains("Кличка — дополнение к имени")
+                .contains("Пункт без имени — брак");
     }
 
     @Test

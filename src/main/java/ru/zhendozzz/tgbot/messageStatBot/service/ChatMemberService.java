@@ -11,6 +11,7 @@ import ru.zhendozzz.tgbot.messageStatBot.entity.ChatMember;
 import ru.zhendozzz.tgbot.messageStatBot.message_executor.MessageExecutor;
 import ru.zhendozzz.tgbot.messageStatBot.repo.ChatMemberRepo;
 import ru.zhendozzz.tgbot.messageStatBot.repo.LogRepo;
+import ru.zhendozzz.tgbot.messageStatBot.util.enums.BotCommands;
 import ru.zhendozzz.tgbot.messageStatBot.util.enums.ChatSettingConstants;
 
 import java.time.LocalDateTime;
@@ -119,6 +120,11 @@ public class ChatMemberService implements NeedProcessMessage {
     @Override
     public void processMessage(MessageDTO messageDTO, Update update) {
         if (messageDTO.isServiceMessage()) {
+            return;
+        }
+        // Команды боту — не активность в чате: иначе «молчуны», которые только
+        // проверяют статус или топ, никогда не попадают под контроль участников.
+        if (BotCommands.isCommand(messageDTO.getUserText())) {
             return;
         }
         if (settingsService.isEnabled(messageDTO.getChatId(), ChatSettingConstants.ENABLE_MEMBER_CONTROL)) {
