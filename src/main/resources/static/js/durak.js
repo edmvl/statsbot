@@ -212,7 +212,6 @@
         const start = $('startBtn');
         start.hidden = !(current.room.creatorId === myId && current.players.length >= 2);
         $('inviteBtn').hidden = false;
-        $('leaveBtn').hidden = false;
     }
 
     function renderSeats() {
@@ -541,6 +540,16 @@
         }
     }
 
+    // Системная кнопка «Назад» выводит из-за стола и возвращает в игры.
+    function backToGames() {
+        if (current) {
+            send({t: 'leave'});
+            current = null;
+            selectedPair = null;
+        }
+        window.location.href = '/app/games';
+    }
+
     function openInviteModal() {
         if (!current) {
             return;
@@ -698,9 +707,6 @@
     $('sendInviteBtn').addEventListener('click', sendInvite);
     $('cancelInviteBtn').addEventListener('click', closeInviteModal);
 
-    $('leaveBtn').addEventListener('click', leaveRoom);
-    $('leaveGameBtn').addEventListener('click', leaveRoom);
-
     $('passBtn').addEventListener('click', function () {
         send({t: 'pass'});
     });
@@ -714,6 +720,22 @@
     autoJoin = startParam();
     connect();
     loadTop();
+
+    function applySafeArea() {
+        if (!tg) {
+            return;
+        }
+        const mobile = tg.platform === 'android' || tg.platform === 'ios';
+        let top = mobile ? 56 : 8;
+        try {
+            const content = tg.contentSafeAreaInset;
+            const safe = tg.safeAreaInset;
+            top = Math.max(top, (content && content.top) || 0, (safe && safe.top) || 0);
+        } catch (e) {
+            // старый клиент
+        }
+        document.documentElement.style.setProperty('--game-safe-top', top + 'px');
+    }
 
     function setupFullscreen() {
         if (!tg) {
@@ -767,6 +789,16 @@
         if (mobile && typeof tg.expand === 'function') {
             tg.expand();
         }
+        applySafeArea();
+        if (typeof tg.onEvent === 'function') {
+            ['contentSafeAreaChanged', 'safeAreaChanged', 'fullscreenChanged', 'viewportChanged'].forEach(function (event) {
+                try {
+                    tg.onEvent(event, applySafeArea);
+                } catch (e) {
+                    // событие не поддерживается
+                }
+            });
+        }
         setupFullscreen();
     }
 
@@ -777,7 +809,12 @@
             button.remove();
         }
     }
-    document.addEventListener('DOMContentLoaded', removeInjectedBackButton);
+    document.addEventListener('DOMContentLoaded', function () {
+        removeInjectedBackButton();
+        if (tg && tg.BackButton && typeof tg.BackButton.onClick === 'function') {
+            tg.BackButton.onClick(backToGames);
+        }
+    });
     setTimeout(removeInjectedBackButton, 300);
 
     setInterval(function () {

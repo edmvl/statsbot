@@ -6,9 +6,9 @@
     <title>Дурак — Урмарский помощник</title>
     <script th:src="@{/js/telegram-web-app.js}" defer></script>
     <script th:src="@{/js/app-back.js(v=13)}" data-back="/app/games" defer></script>
-    <script th:src="@{/js/durak.js(v=5)}" defer></script>
+    <script th:src="@{/js/durak.js(v=6)}" defer></script>
     <link rel="stylesheet" th:href="@{/css/theme.css(v=2)}">
-    <link rel="stylesheet" th:href="@{/css/durak.css(v=5)}">
+    <link rel="stylesheet" th:href="@{/css/durak.css(v=6)}">
 </head>
 <body th:attr="data-bot=${botUsername}">
 
@@ -62,7 +62,6 @@
                 <div class="actions">
                     <button type="button" id="startBtn" class="primary-btn" hidden>Начать игру</button>
                     <button type="button" id="inviteBtn" class="secondary-btn">Пригласить в чат</button>
-                    <button type="button" id="leaveBtn" class="danger-btn">Выйти</button>
                 </div>
                 <p class="hint">Когда соберутся хотя бы двое, создатель может начать игру.</p>
             </div>
@@ -96,7 +95,6 @@
             <div class="actions">
                 <button type="button" id="passBtn" class="primary-btn" hidden>Бито</button>
                 <button type="button" id="takeBtn" class="secondary-btn" hidden>Взять</button>
-                <button type="button" id="leaveGameBtn" class="danger-btn">Выйти из-за стола</button>
             </div>
         </div>
 

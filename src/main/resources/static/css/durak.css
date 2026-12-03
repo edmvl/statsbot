@@ -1470,7 +1470,7 @@ body {
 .fullscreen-btn {
     position: fixed;
     right: 10px;
-    top: 10px;
+    top: calc(var(--game-safe-top, 8px) + 4px);
     z-index: 20;
 }
 
@@ -1478,7 +1478,7 @@ body.in-game {
     max-width: none;
     height: 100dvh;
     overflow: hidden;
-    padding: 6px 8px;
+    padding: calc(var(--game-safe-top, 8px) + 4px) 8px calc(env(safe-area-inset-bottom, 0px) + 6px);
     display: flex;
     flex-direction: column;
 }
@@ -1577,9 +1577,9 @@ body.in-game #finished .panel {
     max-width: 560px;
 }
 
-/* Колода и козырь лежат горизонтально: весь блок повёрнут на 90°. */
+/* Колода стоит вертикально, козырь лежит под ней горизонтально — буквой Т. */
 .deck-zone {
-    width: 100px;
+    width: 68px;
     right: 4px;
     bottom: 4px;
     display: flex;
@@ -1589,53 +1589,91 @@ body.in-game #finished .panel {
 
 .deck-rotor {
     position: relative;
-    width: 94px;
-    height: 70px;
+    width: 64px;
+    height: 106px;
     flex: 0 0 auto;
 }
 
 .deck-rotor .deck-stack {
+    position: relative;
+    left: 0;
+    top: 0;
+    width: 64px;
+    height: 106px;
+    transform: none;
+}
+
+.deck-rotor .deck-card {
     position: absolute;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%) rotate(90deg);
+    left: 0;
+    top: 0;
+}
+
+.deck-rotor .trump-under {
+    position: absolute;
+    left: -4px;
+    top: 58px;
+    transform: rotate(90deg);
+    transform-origin: top left;
+    z-index: 1;
+}
+
+.deck-rotor .trump-alone {
+    position: relative;
+    left: 0;
+    top: 0;
+    transform: none;
 }
 
 body.in-game .table-cards {
-    padding-right: 104px;
+    padding-right: 76px;
 }
 
 @media (max-width: 620px) {
     body.in-game .table-cards {
-        padding-right: 98px;
+        padding-right: 74px;
     }
 
     .deck-zone {
-        width: 96px;
+        width: 66px;
     }
 
     .deck-rotor {
-        width: 90px;
-        height: 66px;
+        width: 62px;
+        height: 106px;
+    }
+
+    .deck-rotor .deck-stack {
+        width: 62px;
+        height: 106px;
     }
 }
 
 @media (max-width: 430px) {
     body.in-game .table-cards {
-        padding-right: 88px;
+        padding-right: 70px;
     }
 
     .deck-zone {
-        width: 88px;
+        width: 62px;
     }
 
     .deck-rotor {
-        width: 82px;
-        height: 58px;
+        width: 60px;
+        height: 100px;
+    }
+
+    .deck-rotor .deck-stack {
+        width: 60px;
+        height: 100px;
+    }
+
+    .deck-rotor .trump-under {
+        left: -4px;
+        top: 54px;
     }
 
     .fullscreen-btn {
         right: 8px;
-        top: 8px;
     }
 }
