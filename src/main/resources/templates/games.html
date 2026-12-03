@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Игры — Урмарский помощник</title>
+    <script th:src="@{/js/telegram-web-app.js}" defer></script>
+    <script th:src="@{/js/app-back.js(v=13)}" data-back="/app" defer></script>
+    <link rel="stylesheet" th:href="@{/css/theme.css}">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: var(--page-bg);
+            color: var(--text);
+            padding: 22px 16px 48px;
+            max-width: 620px;
+            margin: 0 auto;
+            min-height: 100vh;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .app-header { margin-bottom: 22px; }
+        .app-header h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.4px; margin-bottom: 4px; }
+        .app-header p { font-size: 14px; color: var(--muted); }
+
+        .menu { display: flex; flex-direction: column; gap: 10px; }
+
+        .menu-card {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            background: var(--card-bg);
+            border: 1px solid var(--line-soft);
+            border-radius: 16px;
+            padding: 14px 16px;
+            text-decoration: none;
+            color: var(--text);
+            box-shadow: var(--shadow);
+            transition: box-shadow var(--transition), transform var(--transition);
+        }
+
+        .menu-card:hover, .menu-card:active { box-shadow: var(--shadow-hover); transform: translateY(-2px); }
+
+        .menu-icon {
+            flex: 0 0 auto;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 44px;
+            height: 44px;
+            border-radius: 13px;
+            background: var(--soft);
+            font-size: 21px;
+        }
+
+        .menu-text { flex: 1 1 auto; min-width: 0; }
+        .menu-title { display: block; font-size: 16px; font-weight: 600; letter-spacing: -0.2px; }
+        .menu-desc { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+        .menu-arrow { flex: 0 0 auto; font-size: 22px; line-height: 1; color: var(--muted); }
+    </style>
+</head>
+<body>
+
+<header class="app-header">
+    <h1>Игры</h1>
+    <p>Квесты и настольные игры в компании</p>
+</header>
+
+<nav class="menu">
+    <a class="menu-card" href="/app/quests">
+        <span class="menu-icon">🧭</span>
+        <span class="menu-text">
+            <span class="menu-title">Квесты</span>
+            <span class="menu-desc">Дойти до чекпоинтов, ответить на вопросы и завершить квест</span>
+        </span>
+        <span class="menu-arrow">›</span>
+    </a>
+
+    <a class="menu-card" href="/app/durak">
+        <span class="menu-icon">🎴</span>
+        <span class="menu-text">
+            <span class="menu-title">Дурак</span>
+            <span class="menu-desc">Классический дурак онлайн: 36 карт, 2–5 игроков, свои комнаты</span>
+        </span>
+        <span class="menu-arrow">›</span>
+    </a>
+</nav>
+
+</body>
+</html>

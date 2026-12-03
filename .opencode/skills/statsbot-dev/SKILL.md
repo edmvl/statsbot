@@ -22,6 +22,7 @@ telegrambots 6.9.7.1 (long polling), немного jQuery в webjars.
 7. Почему сделано именно так (и что уже отклонено) — `references/decisions.md`.
    Перед спорным изменением сверься: возможно, это уже обсуждали.
 8. Гео-квесты (карта, чекпоинты, прохождение) — `references/quests.md`.
+9. Дурак онлайн (WebSocket, комнаты, правила) — `references/durak.md`.
 
 Правила и команды сборки продублированы в `AGENTS.md` (он загружается всегда).
 
@@ -35,6 +36,7 @@ src/main/java/ru/zhendozzz/tgbot/messageStatBot/
   handler/InlineMessageHandler  inline-режим (список команд)
   message_executor/             отправка/удаление/баны/аватарки/инвойсы (тонкая обёртка над API)
   service/                      бизнес-логика (BotCommands-сервисы, AdsService, FeedbackService, LogService…)
+  durak/                        дурак онлайн: карты, комнаты, WebSocket-стол
   rest/                         Mini App: MiniAppController и админские контроллеры
   config/                       AdminAuthGuard, интерсепторы, профили, требование конфигурации
   entity/ repo/ dto/            JPA-модель, репозитории, проекции

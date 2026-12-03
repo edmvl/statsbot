@@ -54,9 +54,12 @@
 | `/app/feedback` | `feedback.html` | форма обращения |
 | `/app/feedback-chat/{id}` | `feedback-chat.html` | **просмотр всем** (в т.ч. без Telegram), действия — автор/админ |
 | `/app/feedback-list`, `/app/bans` | `feedback-list.html`, `bans.html` | админ канала поездок / супер |
+| `/app/games` | `games.html` («Игры»: квесты и дурак) | всем |
+| `/app/durak` | `durak.html` (лобби и стол) | любой авторизованный; `/ws/durak` — тот же initData |
 | `/app/quests` | `quests.html` | всем (управление — супер-админ) |
 | `/app/quests/{id}` | `quest.html` | участник (любой авторизованный) |
 | `/app/quests/{id}/edit`, `/app/quests/{id}/results` | `quest-edit.html`, `quest-results.html` | только супер-админ |
+| `/ws/durak` | WebSocket-стол дурака | подписанный initData (cookie/`?_auth=`) |
 | `/app/error` (`error.html`) | ошибки 403/404/500 | — |
 
 API: `/app/access` (JSON прав для меню), `/api/feedback/users?q=` (поиск пользователя),

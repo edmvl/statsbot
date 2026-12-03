@@ -1,0 +1,59 @@
+package ru.zhendozzz.tgbot.messageStatBot.durak;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Стол дурака: игроки, колода, текущая пара карт и чей ход. */
+public class DurakRoom {
+
+    public enum Status {
+        WAITING, PLAYING, FINISHED
+    }
+
+    /** Пара на столе: карта атаки и (опционально) карта, которой её отбили. */
+    public static class TablePair {
+        public final DurakCard attack;
+        public DurakCard defense;
+
+        public TablePair(DurakCard attack) {
+            this.attack = attack;
+        }
+    }
+
+    public final String id;
+    public String name;
+    public String creatorId;
+    public final int maxPlayers;
+    public Status status = Status.WAITING;
+    public final List<DurakPlayer> players = new ArrayList<>();
+    public final List<DurakCard> deck = new ArrayList<>();
+    public final List<TablePair> table = new ArrayList<>();
+    public final List<DurakCard> discard = new ArrayList<>();
+    public DurakCard trumpCard;
+    public String trumpSuit;
+    public int attackerIndex = -1;
+    public int defenderIndex = -1;
+    public String loserId;
+    public final List<String> log = new ArrayList<>();
+    public final long createdAt = System.currentTimeMillis();
+    public long finishedAt;
+
+    public DurakRoom(String id, String name, String creatorId, int maxPlayers) {
+        this.id = id;
+        this.name = name;
+        this.creatorId = creatorId;
+        this.maxPlayers = maxPlayers;
+    }
+
+    public DurakPlayer player(String userId) {
+        return players.stream().filter(p -> p.id.equals(userId)).findFirst().orElse(null);
+    }
+
+    public DurakPlayer attacker() {
+        return attackerIndex >= 0 && attackerIndex < players.size() ? players.get(attackerIndex) : null;
+    }
+
+    public DurakPlayer defender() {
+        return defenderIndex >= 0 && defenderIndex < players.size() ? players.get(defenderIndex) : null;
+    }
+}

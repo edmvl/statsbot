@@ -90,6 +90,7 @@ class TemplateRenderTest {
         context.setVariable("driverId", "123");
         context.setVariable("chatId", "123");
         context.setVariable("chatName", "Чат");
+        context.setVariable("botUsername", "test_bot");
         context.setVariable("q", "");
         context.setVariable("limitReached", false);
         context.setVariable("starsPerDay", 100);
@@ -120,6 +121,8 @@ class TemplateRenderTest {
         engine.process("dms", context);
         engine.process("dm", context);
         engine.process("chat-settings", context);
+        engine.process("games", context);
+        engine.process("durak", context);
     }
 
     @Test

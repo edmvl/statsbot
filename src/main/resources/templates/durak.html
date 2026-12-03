@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Дурак — Урмарский помощник</title>
+    <script th:src="@{/js/telegram-web-app.js}" defer></script>
+    <script th:src="@{/js/app-back.js(v=13)}" data-back="/app/games" defer></script>
+    <script th:src="@{/js/durak.js(v=1)}" defer></script>
+    <link rel="stylesheet" th:href="@{/css/theme.css}">
+    <link rel="stylesheet" th:href="@{/css/durak.css}">
+</head>
+<body th:attr="data-bot=${botUsername}">
+
+<header class="game-header">
+    <h1>Дурак</h1>
+    <p>Классический дурак, 36 карт, 2–5 игроков</p>
+</header>
+
+<main>
+    <section id="lobby">
+        <div class="panel">
+            <h2>Создать комнату</h2>
+            <form id="createForm" class="create-form">
+                <input id="roomName" type="text" maxlength="48" placeholder="Название стола (необязательно)">
+                <label class="field">
+                    <span>Игроков</span>
+                    <select id="maxPlayers">
+                        <option value="2">2</option>
+                        <option value="3">3</option>
+                        <option value="4" selected>4</option>
+                        <option value="5">5</option>
+                    </select>
+                </label>
+                <button type="submit" class="primary-btn">Создать и сесть за стол</button>
+            </form>
+        </div>
+
+        <div class="panel">
+            <div class="panel-title-row">
+                <h2>Открытые столы</h2>
+                <button type="button" id="refreshBtn" class="link-btn">Обновить</button>
+            </div>
+            <div id="rooms" class="rooms">
+                <p class="empty">Загрузка…</p>
+            </div>
+        </div>
+    </section>
+
+    <section id="room" hidden>
+        <div class="room-top">
+            <div class="room-title">
+                <strong id="roomName">—</strong>
+                <span id="roomCode" class="room-code"></span>
+            </div>
+            <div class="room-stats">
+                <span id="trumpStat" class="stat"></span>
+                <span id="deckStat" class="stat"></span>
+                <span id="discardStat" class="stat"></span>
+            </div>
+        </div>
+
+        <div id="waiting" hidden>
+            <div class="panel">
+                <h2>Игроки за столом</h2>
+                <div id="waitingPlayers" class="waiting-players"></div>
+                <div class="actions">
+                    <button type="button" id="startBtn" class="primary-btn" hidden>Начать игру</button>
+                    <button type="button" id="inviteBtn" class="secondary-btn">Пригласить в чат</button>
+                    <button type="button" id="leaveBtn" class="danger-btn">Выйти</button>
+                </div>
+                <p class="hint">Когда соберутся хотя бы двое, создатель может начать игру.</p>
+            </div>
+        </div>
+
+        <div id="tableWrap" hidden>
+            <div id="opponents" class="opponents"></div>
+
+            <div id="table" class="table">
+                <div class="table-empty">Стол пуст</div>
+            </div>
+
+            <p id="status" class="status"></p>
+
+            <div class="hand-block">
+                <div class="hand-title">Ваши карты <span id="handCount"></span></div>
+                <div id="myHand" class="hand"></div>
+            </div>
+
+            <div class="actions">
+                <button type="button" id="passBtn" class="primary-btn" hidden>Бито</button>
+                <button type="button" id="takeBtn" class="secondary-btn" hidden>Взять</button>
+                <button type="button" id="leaveGameBtn" class="danger-btn">Выйти из-за стола</button>
+            </div>
+
+            <div id="log" class="log"></div>
+        </div>
+
+        <div id="finished" hidden>
+            <div class="panel finish-panel">
+                <h2 id="finishTitle">Игра окончена</h2>
+                <p id="finishText"></p>
+                <div class="actions">
+                    <button type="button" id="newGameBtn" class="primary-btn">В лобби</button>
+                    <button type="button" id="inviteFinishedBtn" class="secondary-btn">Позвать ещё</button>
+                </div>
+            </div>
+        </div>
+    </section>
+</main>
+
+<div id="toast" class="toast" hidden></div>
+
+</body>
+</html>

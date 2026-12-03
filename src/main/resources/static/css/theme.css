@@ -35,6 +35,12 @@
     --mid: #d9a441;
     --low: #e5484d;
 
+    /* Игральные карты: белое лицо читается и в светлой, и в тёмной теме. */
+    --play-card-bg: #fffdf7;
+    --play-card-text: #1f2328;
+    --play-card-red: #d9363e;
+    --table-felt: rgba(46, 158, 91, 0.16);
+
     --radius-lg: 16px;
     --radius-md: 12px;
     --radius-sm: 10px;

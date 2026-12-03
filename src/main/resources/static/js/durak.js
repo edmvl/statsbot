@@ -1,0 +1,579 @@
+(function () {
+    'use strict';
+
+    const $ = (id) => document.getElementById(id);
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    const SUIT_SYMBOL = {S: '♠', H: '♥', D: '♦', C: '♣'};
+    const SUIT_NAME = {S: 'пики', H: 'червы', D: 'бубны', C: 'трефы'};
+
+    let ws = null;
+    let myId = null;
+    let myName = '';
+    let current = null;
+    let selectedPair = null;
+    let autoJoin = null;
+    let reconnectTimer = null;
+    let toastTimer = null;
+    let reconnectAttempts = 0;
+
+    function startParam() {
+        try {
+            const value = tg && tg.initDataUnsafe ? tg.initDataUnsafe.start_param : null;
+            return value && value.indexOf('durak_') === 0 ? value.substring(6) : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function connect() {
+        const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+        const auth = new URLSearchParams(location.search).get('_auth');
+        const query = auth ? '?_auth=' + encodeURIComponent(auth) : '';
+        ws = new WebSocket(proto + location.host + '/ws/durak' + query);
+        ws.onopen = function () {
+            reconnectAttempts = 0;
+        };
+        ws.onmessage = function (event) {
+            let message;
+            try {
+                message = JSON.parse(event.data);
+            } catch (e) {
+                return;
+            }
+            handle(message);
+        };
+        ws.onclose = function () {
+            scheduleReconnect();
+        };
+        ws.onerror = function () {
+            // onclose переподключит
+        };
+    }
+
+    function scheduleReconnect() {
+        if (reconnectTimer) {
+            return;
+        }
+        reconnectAttempts += 1;
+        const delay = Math.min(10000, 1000 * reconnectAttempts);
+        toast('Связь потеряна, переподключаюсь…');
+        reconnectTimer = setTimeout(function () {
+            reconnectTimer = null;
+            connect();
+        }, delay);
+    }
+
+    function send(payload) {
+        if (!ws || ws.readyState !== WebSocket.OPEN) {
+            toast('Нет соединения, подождите');
+            return false;
+        }
+        try {
+            ws.send(JSON.stringify(payload));
+            return true;
+        } catch (e) {
+            toast('Не удалось отправить ход');
+            return false;
+        }
+    }
+
+    function handle(message) {
+        switch (message.t) {
+            case 'hello':
+                myId = message.userId;
+                myName = message.name || '';
+                break;
+            case 'lobby':
+                renderLobby(message.rooms || []);
+                if (!current && autoJoin) {
+                    const roomId = autoJoin;
+                    autoJoin = null;
+                    send({t: 'join', roomId: roomId});
+                }
+                break;
+            case 'state':
+                autoJoin = null;
+                current = message;
+                selectedPair = null;
+                renderState();
+                break;
+            case 'error':
+                toast(message.message || 'Ошибка');
+                break;
+            case 'pong':
+                break;
+            default:
+                break;
+        }
+    }
+
+    function renderLobby(rooms) {
+        const list = $('rooms');
+        list.innerHTML = '';
+        if (!rooms.length) {
+            const empty = document.createElement('p');
+            empty.className = 'empty';
+            empty.textContent = 'Пока нет открытых столов. Создайте свой.';
+            list.appendChild(empty);
+        } else {
+            rooms.forEach(function (room) {
+                const item = document.createElement('div');
+                item.className = 'room-item';
+
+                const main = document.createElement('div');
+                main.className = 'room-item-main';
+                const title = document.createElement('span');
+                title.className = 'room-item-title';
+                title.textContent = room.name;
+                const desc = document.createElement('span');
+                desc.className = 'room-item-desc';
+                desc.textContent = 'Создатель: ' + room.creatorName + ' · ' + room.players + '/' + room.maxPlayers;
+                main.appendChild(title);
+                main.appendChild(desc);
+
+                const join = document.createElement('button');
+                join.type = 'button';
+                join.className = 'join-btn';
+                join.textContent = 'Сесть';
+                join.disabled = room.players >= room.maxPlayers;
+                join.addEventListener('click', function () {
+                    send({t: 'join', roomId: room.id});
+                });
+
+                item.appendChild(main);
+                item.appendChild(join);
+                list.appendChild(item);
+            });
+        }
+        if (!current) {
+            showLobby();
+        }
+    }
+
+    function renderState() {
+        if (!current) {
+            showLobby();
+            return;
+        }
+        const room = current.room;
+        $('roomName').textContent = room.name || ('Стол ' + room.id);
+        $('roomCode').textContent = 'Комната ' + room.id;
+        $('trumpStat').textContent = current.trumpCard ? 'Козырь: ' + cardText(current.trumpCard) : 'Козырь: —';
+        $('deckStat').textContent = 'Колода: ' + current.deckCount;
+        $('discardStat').textContent = 'Сброс: ' + current.discardCount;
+
+        $('lobby').hidden = true;
+        $('room').hidden = false;
+        $('waiting').hidden = room.status !== 'WAITING';
+        $('tableWrap').hidden = room.status !== 'PLAYING';
+        $('finished').hidden = room.status !== 'FINISHED';
+
+        if (room.status === 'WAITING') {
+            renderWaiting();
+        } else if (room.status === 'PLAYING') {
+            renderPlayers();
+            renderTable();
+            renderHand();
+            renderStatus();
+            renderLog();
+        } else {
+            renderFinished();
+        }
+    }
+
+    function renderWaiting() {
+        const wrap = $('waitingPlayers');
+        wrap.innerHTML = '';
+        current.players.forEach(function (player) {
+            const row = document.createElement('div');
+            row.className = 'waiting-player';
+            const name = document.createElement('span');
+            name.className = 'name';
+            name.textContent = player.name + (player.id === myId ? ' (вы)' : '');
+            row.appendChild(name);
+            if (player.id === current.room.creatorId) {
+                row.appendChild(badge('Создатель', true));
+            }
+            wrap.appendChild(row);
+        });
+        const start = $('startBtn');
+        start.hidden = !(current.room.creatorId === myId && current.players.length >= 2);
+        $('inviteBtn').hidden = false;
+        $('leaveBtn').hidden = false;
+    }
+
+    function renderPlayers() {
+        const wrap = $('opponents');
+        wrap.innerHTML = '';
+        current.players.forEach(function (player) {
+            if (player.id === myId) {
+                return;
+            }
+            const card = document.createElement('div');
+            card.className = 'opponent' + (player.attacker || player.defender ? ' active' : '');
+            const head = document.createElement('div');
+            head.className = 'opponent-head';
+            const name = document.createElement('span');
+            name.className = 'opponent-name';
+            name.textContent = player.name;
+            head.appendChild(name);
+            if (player.attacker) {
+                head.appendChild(badge('ходит', true));
+            } else if (player.defender) {
+                head.appendChild(badge('отбивается', false));
+            }
+            card.appendChild(head);
+
+            const meta = document.createElement('div');
+            meta.className = 'opponent-meta';
+            const mini = document.createElement('span');
+            mini.className = 'mini-cards';
+            const count = Math.min(player.count, 6);
+            for (let i = 0; i < count; i++) {
+                const c = document.createElement('span');
+                c.className = 'mini-card';
+                mini.appendChild(c);
+            }
+            meta.appendChild(mini);
+            const info = document.createElement('span');
+            info.textContent = player.count + ' карт' + (player.connected ? '' : ' · нет связи');
+            if (player.out) {
+                info.textContent = 'вышел';
+            }
+            meta.appendChild(info);
+            card.appendChild(meta);
+            wrap.appendChild(card);
+        });
+    }
+
+    function renderTable() {
+        const table = $('table');
+        table.innerHTML = '';
+        if (!current.table.length) {
+            const empty = document.createElement('div');
+            empty.className = 'table-empty';
+            empty.textContent = current.defenderId === myId ? 'Ждём карту от атакующего' : 'Стол пуст';
+            table.appendChild(empty);
+            return;
+        }
+        current.table.forEach(function (pair, index) {
+            const canDefend = !!(current.actions.defend && current.actions.defend[String(index)]);
+            const pairEl = document.createElement('div');
+            pairEl.className = 'table-pair'
+                + (canDefend ? ' selectable' : '')
+                + (selectedPair === index ? ' selected' : '');
+            pairEl.appendChild(makeCard(pair.attack, {small: true}));
+            if (pair.defense) {
+                pairEl.appendChild(makeCard(pair.defense, {small: true}));
+            } else {
+                const slot = document.createElement('div');
+                slot.className = 'card back small';
+                slot.title = 'Ждёт ответа';
+                pairEl.appendChild(slot);
+            }
+            if (canDefend) {
+                pairEl.addEventListener('click', function () {
+                    selectedPair = index;
+                    renderTable();
+                    renderHand();
+                    renderStatus();
+                });
+            }
+            table.appendChild(pairEl);
+        });
+    }
+
+    function renderHand() {
+        const hand = $('myHand');
+        hand.innerHTML = '';
+        const cards = (current.you && current.you.hand) || [];
+        $('handCount').textContent = cards.length ? '(' + cards.length + ')' : '';
+        cards.forEach(function (cardId) {
+            const playable = isPlayable(cardId);
+            const el = makeCard(cardId, {playable: playable, interactive: true});
+            el.addEventListener('click', function () {
+                playCard(cardId);
+            });
+            hand.appendChild(el);
+        });
+    }
+
+    function isPlayable(cardId) {
+        if (!current.actions) {
+            return false;
+        }
+        if ((current.actions.attack || []).indexOf(cardId) >= 0) {
+            return true;
+        }
+        if (current.actions.defend) {
+            return Object.keys(current.actions.defend).some(function (index) {
+                return (current.actions.defend[index] || []).indexOf(cardId) >= 0;
+            });
+        }
+        return false;
+    }
+
+    function playCard(cardId) {
+        if (!current) {
+            return;
+        }
+        const actions = current.actions || {};
+        if (current.defenderId === myId) {
+            const pairs = Object.keys(actions.defend || {}).filter(function (index) {
+                return (actions.defend[index] || []).indexOf(cardId) >= 0;
+            });
+            if (!pairs.length) {
+                toast('Этой картой не отбить');
+                return;
+            }
+            let index = selectedPair;
+            if (index === null || pairs.indexOf(String(index)) < 0) {
+                index = Number(pairs[0]);
+            }
+            if (send({t: 'defend', index: index, card: cardId})) {
+                selectedPair = null;
+            }
+            return;
+        }
+        if ((actions.attack || []).indexOf(cardId) >= 0) {
+            send({t: 'attack', card: cardId});
+            return;
+        }
+        toast('Сейчас этой картой ходить нельзя');
+    }
+
+    function renderStatus() {
+        const status = $('status');
+        const passBtn = $('passBtn');
+        const takeBtn = $('takeBtn');
+        passBtn.hidden = !(current.actions && current.actions.pass);
+        takeBtn.hidden = !(current.actions && current.actions.take);
+
+        if (current.defenderId === myId) {
+            if (!current.table.length) {
+                status.textContent = 'Ждём карту от атакующего.';
+            } else if (selectedPair !== null) {
+                status.innerHTML = 'Выберите карту, чтобы отбить <strong>' + cardText(current.table[selectedPair].attack) + '</strong>.';
+            } else {
+                status.innerHTML = 'Вы отбиваетесь. Выберите карту или нажмите «Взять».';
+            }
+        } else if (current.attackerId === myId) {
+            status.innerHTML = current.table.length
+                ? 'Ваш ход: подкиньте карту или нажмите «Бито».'
+                : 'Ваш ход: выберите карту для атаки.';
+        } else {
+            const attacker = playerName(current.attackerId);
+            status.innerHTML = 'Ходит <strong>' + escapeHtml(attacker) + '</strong>. Можно подкинуть карту того же достоинства.';
+        }
+    }
+
+    function renderLog() {
+        const log = $('log');
+        log.textContent = (current.log || []).join('\n');
+        log.scrollTop = log.scrollHeight;
+    }
+
+    function renderFinished() {
+        const loser = current.loserId;
+        const title = $('finishTitle');
+        const text = $('finishText');
+        if (loser === myId) {
+            title.textContent = 'Вы — дурак 😅';
+            text.textContent = 'В следующий раз повезёт. Создайте новую комнату или присоединяйтесь к другой.';
+        } else if (loser) {
+            title.textContent = 'Дурак: ' + playerName(loser);
+            text.textContent = 'Игра окончена. Можно создать новый стол.';
+        } else {
+            title.textContent = 'Ничья';
+            text.textContent = 'Все вышли одновременно — победила дружба.';
+        }
+    }
+
+    function showLobby() {
+        $('lobby').hidden = false;
+        $('room').hidden = true;
+        $('waiting').hidden = true;
+        $('tableWrap').hidden = true;
+        $('finished').hidden = true;
+    }
+
+    function leaveRoom() {
+        if (send({t: 'leave'})) {
+            current = null;
+            selectedPair = null;
+            showLobby();
+        }
+    }
+
+    function invite(roomId) {
+        if (!roomId) {
+            return;
+        }
+        const bot = (document.body.dataset.bot || '').replace('@', '');
+        const link = bot
+            ? 'https://t.me/' + bot + '?startapp=durak_' + encodeURIComponent(roomId)
+            : location.origin + '/app/durak';
+        if (tg && typeof tg.switchInlineQuery === 'function') {
+            try {
+                tg.switchInlineQuery('durak_' + roomId, ['groups', 'channels', 'users']);
+                return;
+            } catch (e) {
+                // ниже — запасной вариант
+            }
+        }
+        if (tg && typeof tg.openTelegramLink === 'function') {
+            tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(link)
+                + '&text=' + encodeURIComponent('Присоединяйтесь в дурака!'));
+            return;
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(link);
+            toast('Ссылка скопирована');
+        } else {
+            toast(link);
+        }
+    }
+
+    // ------------------------------------------------------------- карты и DOM
+
+    function cardInfo(id) {
+        const suit = id.charAt(id.length - 1);
+        const rank = id.substring(0, id.length - 1);
+        return {id: id, suit: suit, rank: rank, red: suit === 'H' || suit === 'D'};
+    }
+
+    function cardText(id) {
+        const info = cardInfo(id);
+        return info.rank + (SUIT_SYMBOL[info.suit] || info.suit);
+    }
+
+    function makeCard(id, options) {
+        const opts = options || {};
+        const info = cardInfo(id);
+        const el = document.createElement(opts.interactive ? 'button' : 'div');
+        if (opts.interactive) {
+            el.type = 'button';
+        }
+        el.className = 'card'
+            + (info.red ? ' red' : '')
+            + (opts.small ? ' small' : '')
+            + (opts.playable ? ' playable' : '');
+
+        const top = document.createElement('span');
+        top.className = 'corner';
+        top.textContent = info.rank;
+        const pip = document.createElement('span');
+        pip.className = 'pip';
+        pip.textContent = SUIT_SYMBOL[info.suit] || info.suit;
+        const bottom = document.createElement('span');
+        bottom.className = 'corner bottom';
+        bottom.textContent = info.rank;
+
+        el.appendChild(top);
+        el.appendChild(pip);
+        el.appendChild(bottom);
+        el.setAttribute('aria-label', info.rank + ' ' + (SUIT_NAME[info.suit] || info.suit));
+        return el;
+    }
+
+    function badge(text, accent) {
+        const el = document.createElement('span');
+        el.className = 'badge' + (accent ? ' accent' : '');
+        el.textContent = text;
+        return el;
+    }
+
+    function playerName(id) {
+        if (!current || !current.players) {
+            return 'игрок';
+        }
+        const player = current.players.filter(function (p) {
+            return p.id === id;
+        })[0];
+        return player ? player.name : 'игрок';
+    }
+
+    function escapeHtml(value) {
+        return String(value == null ? '' : value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function toast(message) {
+        const el = $('toast');
+        el.textContent = message;
+        el.hidden = false;
+        if (toastTimer) {
+            clearTimeout(toastTimer);
+        }
+        toastTimer = setTimeout(function () {
+            el.hidden = true;
+        }, 3500);
+    }
+
+    // ---------------------------------------------------------------- события
+
+    $('createForm').addEventListener('submit', function (event) {
+        event.preventDefault();
+        const max = Number($('maxPlayers').value) || 4;
+        send({t: 'create', name: $('roomName').value, maxPlayers: max});
+    });
+
+    $('refreshBtn').addEventListener('click', function () {
+        send({t: 'lobby'});
+    });
+
+    $('startBtn').addEventListener('click', function () {
+        send({t: 'start'});
+    });
+
+    $('inviteBtn').addEventListener('click', function () {
+        if (current) {
+            invite(current.room.id);
+        }
+    });
+
+    $('inviteFinishedBtn').addEventListener('click', function () {
+        if (current) {
+            invite(current.room.id);
+        }
+    });
+
+    $('leaveBtn').addEventListener('click', leaveRoom);
+    $('leaveGameBtn').addEventListener('click', leaveRoom);
+
+    $('passBtn').addEventListener('click', function () {
+        send({t: 'pass'});
+    });
+
+    $('takeBtn').addEventListener('click', function () {
+        send({t: 'take'});
+    });
+
+    $('newGameBtn').addEventListener('click', leaveRoom);
+
+    autoJoin = startParam();
+    connect();
+
+    if (tg && typeof tg.ready === 'function') {
+        tg.ready();
+    }
+    if (tg && typeof tg.expand === 'function') {
+        tg.expand();
+    }
+
+    setInterval(function () {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({t: 'ping'}));
+        }
+    }, 25000);
+
+    window.addEventListener('beforeunload', function () {
+        if (ws) {
+            ws.close();
+        }
+    });
+})();
