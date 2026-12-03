@@ -986,3 +986,283 @@ button.card {
         gap: 0;
     }
 }
+
+/* ------------------------- v2: картинки карт и потоковая раскладка ------------------------- */
+
+.table-area {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+    margin: 12px 0 4px;
+}
+
+.seats-top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+}
+
+.table-middle {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+}
+
+.seats-side {
+    flex: 0 0 132px;
+    width: 132px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+}
+
+.table-felt {
+    position: relative;
+    left: auto;
+    top: auto;
+    transform: none;
+    flex: 1 1 auto;
+    width: auto;
+    max-width: none;
+    min-height: 260px;
+    padding: 8px;
+    border-radius: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.table-cards {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    min-height: 190px;
+    padding: 6px 64px 6px 6px;
+    box-sizing: border-box;
+}
+
+.seat {
+    position: relative;
+    left: auto;
+    right: auto;
+    top: auto;
+    transform: none;
+    width: auto;
+    max-width: none;
+    padding: 6px 8px;
+}
+
+.seats-side .seat {
+    width: 100%;
+}
+
+.my-seat {
+    position: relative;
+    left: auto;
+    bottom: auto;
+    transform: none;
+    width: max-content;
+    margin: 4px auto 0;
+}
+
+.card {
+    position: relative;
+    width: 58px;
+    height: 81px;
+    flex: 0 0 auto;
+    padding: 0;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.24);
+    overflow: hidden;
+    cursor: default;
+    font-family: inherit;
+    user-select: none;
+}
+
+.card-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: fill;
+    border-radius: inherit;
+}
+
+.card.small {
+    width: 46px;
+    height: 64px;
+}
+
+.card.mini {
+    width: 11px;
+    height: 16px;
+    border-radius: 2px;
+    box-shadow: none;
+}
+
+.card.back {
+    background: transparent;
+    border: 0;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.18);
+}
+
+.card.mini.back {
+    box-shadow: none;
+}
+
+.card.playable {
+    cursor: pointer;
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.card.playable:hover,
+.card.playable:active {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 14px rgba(0, 0, 0, 0.28);
+}
+
+.hand {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    align-items: flex-end;
+    gap: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 8px 4px 10px;
+    min-height: 0;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+}
+
+.hand .card {
+    margin-left: 0;
+    transform: none;
+    box-shadow: 0 3px 7px rgba(0, 0, 0, 0.22);
+}
+
+.hand .card.playable:hover,
+.hand .card.playable:active {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 14px rgba(0, 0, 0, 0.28);
+}
+
+.deck-zone {
+    right: 6px;
+    bottom: 6px;
+    width: 56px;
+}
+
+.deck-stack {
+    position: relative;
+    width: 46px;
+    height: 64px;
+}
+
+.deck-card {
+    position: relative;
+}
+
+.deck-trump {
+    margin-top: 4px;
+}
+
+.mini-cards {
+    display: flex;
+    gap: 1px;
+    align-items: center;
+}
+
+@media (max-width: 620px) {
+    .seats-side {
+        flex-basis: 104px;
+        width: 104px;
+    }
+
+    .seat {
+        padding: 5px 6px;
+    }
+
+    .seat-name {
+        font-size: 12px;
+    }
+
+    .seat-meta {
+        font-size: 10px;
+    }
+
+    .table-cards {
+        padding-right: 54px;
+    }
+
+    .table-felt {
+        min-height: 220px;
+    }
+}
+
+@media (max-width: 430px) {
+    .seats-side {
+        flex-basis: 92px;
+        width: 92px;
+    }
+
+    .seats-top {
+        gap: 5px;
+    }
+
+    .table-middle {
+        gap: 5px;
+    }
+
+    .seat {
+        padding: 4px 5px;
+    }
+
+    .seat-badges .badge {
+        font-size: 9px;
+        padding: 2px 5px;
+    }
+
+    .card {
+        width: 50px;
+        height: 70px;
+    }
+
+    .card.small {
+        width: 42px;
+        height: 59px;
+    }
+
+    .card.mini {
+        width: 9px;
+        height: 13px;
+    }
+
+    .hand {
+        gap: 6px;
+    }
+
+    .table-cards {
+        padding-right: 48px;
+    }
+
+    .deck-zone {
+        width: 46px;
+        right: 4px;
+        bottom: 4px;
+    }
+
+    .deck-stack {
+        width: 42px;
+        height: 59px;
+    }
+}

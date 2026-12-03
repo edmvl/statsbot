@@ -221,15 +221,18 @@
     }
 
     function renderSeats() {
-        const wrap = $('seats');
-        wrap.innerHTML = '';
+        const top = $('seatsTop');
+        const left = $('seatsLeft');
+        const right = $('seatsRight');
+        top.innerHTML = '';
+        left.innerHTML = '';
+        right.innerHTML = '';
         const opponents = current.players.filter(function (player) {
             return player.id !== myId;
         });
         opponents.forEach(function (player, index) {
             const seat = document.createElement('div');
-            seat.className = 'seat seat-' + seatPosition(opponents.length, index)
-                + (player.attacker || player.defender ? ' active' : '');
+            seat.className = 'seat' + (player.attacker || player.defender ? ' active' : '');
 
             const head = document.createElement('div');
             head.className = 'seat-head';
@@ -253,9 +256,7 @@
             mini.className = 'mini-cards';
             const count = Math.min(player.count, 6);
             for (let i = 0; i < count; i++) {
-                const c = document.createElement('span');
-                c.className = 'mini-card';
-                mini.appendChild(c);
+                mini.appendChild(makeBack({mini: true}));
             }
             meta.appendChild(mini);
             const info = document.createElement('span');
@@ -265,21 +266,25 @@
             }
             meta.appendChild(info);
             seat.appendChild(meta);
-            wrap.appendChild(seat);
+
+            seatContainer(opponents.length, index).appendChild(seat);
         });
     }
 
-    function seatPosition(count, index) {
-        if (count <= 1) {
-            return 'top';
-        }
-        if (count === 2) {
-            return index === 0 ? 'top-left' : 'top-right';
+    function seatContainer(count, index) {
+        if (count <= 2) {
+            return $('seatsTop');
         }
         if (count === 3) {
-            return ['top', 'left', 'right'][index] || 'top';
+            if (index === 0) {
+                return $('seatsTop');
+            }
+            return index === 1 ? $('seatsLeft') : $('seatsRight');
         }
-        return ['top-left', 'top-right', 'left', 'right'][index] || 'top';
+        if (index < 2) {
+            return $('seatsTop');
+        }
+        return index === 2 ? $('seatsLeft') : $('seatsRight');
     }
 
     function renderMySeat() {
@@ -351,12 +356,9 @@
         const stack = document.createElement('div');
         stack.className = 'deck-stack';
         if (current.deckCount > 0) {
-            for (let i = 0; i < Math.min(3, current.deckCount); i++) {
-                const back = document.createElement('div');
-                back.className = 'card back small deck-card';
-                back.style.transform = 'translate(' + (i * 2) + 'px,' + (-i * 2) + 'px)';
-                stack.appendChild(back);
-            }
+            const back = makeBack({small: true});
+            back.classList.add('deck-card');
+            stack.appendChild(back);
         }
         const count = document.createElement('span');
         count.className = 'deck-count';
@@ -381,14 +383,9 @@
         hand.innerHTML = '';
         const cards = (current.you && current.you.hand) || [];
         $('handCount').textContent = cards.length ? '(' + cards.length + ')' : '';
-        const middle = (cards.length - 1) / 2;
-        cards.forEach(function (cardId, index) {
+        cards.forEach(function (cardId) {
             const playable = isPlayable(cardId);
             const el = makeCard(cardId, {playable: playable, interactive: true});
-            const offset = index - middle;
-            el.style.setProperty('--tilt', Math.max(-10, Math.min(10, offset * 2.2)) + 'deg');
-            el.style.setProperty('--lift', Math.abs(offset) * 1.5 + 'px');
-            el.style.zIndex = String(index + 1);
             el.addEventListener('click', function () {
                 playCard(cardId);
             });
@@ -617,24 +614,32 @@
             el.type = 'button';
         }
         el.className = 'card'
-            + (info.red ? ' red' : '')
             + (opts.small ? ' small' : '')
             + (opts.playable ? ' playable' : '');
 
-        const top = document.createElement('span');
-        top.className = 'corner';
-        top.textContent = info.rank;
-        const pip = document.createElement('span');
-        pip.className = 'pip';
-        pip.textContent = SUIT_SYMBOL[info.suit] || info.suit;
-        const bottom = document.createElement('span');
-        bottom.className = 'corner bottom';
-        bottom.textContent = info.rank;
+        const img = document.createElement('img');
+        img.className = 'card-img';
+        img.src = '/cards/' + id + '.png';
+        img.alt = info.rank + ' ' + (SUIT_NAME[info.suit] || info.suit);
+        img.draggable = false;
+        img.decoding = 'async';
+        el.appendChild(img);
+        el.setAttribute('aria-label', img.alt);
+        return el;
+    }
 
-        el.appendChild(top);
-        el.appendChild(pip);
-        el.appendChild(bottom);
-        el.setAttribute('aria-label', info.rank + ' ' + (SUIT_NAME[info.suit] || info.suit));
+    function makeBack(options) {
+        const opts = options || {};
+        const el = document.createElement('div');
+        el.className = 'card back'
+            + (opts.small ? ' small' : '')
+            + (opts.mini ? ' mini' : '');
+        const img = document.createElement('img');
+        img.className = 'card-img';
+        img.src = '/cards/back.png';
+        img.alt = 'рубашка';
+        img.draggable = false;
+        el.appendChild(img);
         return el;
     }
 

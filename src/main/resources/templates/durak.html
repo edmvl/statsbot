@@ -6,9 +6,9 @@
     <title>Дурак — Урмарский помощник</title>
     <script th:src="@{/js/telegram-web-app.js}" defer></script>
     <script th:src="@{/js/app-back.js(v=13)}" data-back="/app/games" defer></script>
-    <script th:src="@{/js/durak.js(v=2)}" defer></script>
+    <script th:src="@{/js/durak.js(v=3)}" defer></script>
     <link rel="stylesheet" th:href="@{/css/theme.css(v=2)}">
-    <link rel="stylesheet" th:href="@{/css/durak.css(v=2)}">
+    <link rel="stylesheet" th:href="@{/css/durak.css(v=3)}">
 </head>
 <body th:attr="data-bot=${botUsername}">
 
@@ -84,12 +84,16 @@
 
         <div id="tableWrap" hidden>
             <div class="table-area">
-                <div id="seats" class="seats"></div>
-                <div class="table-felt">
-                    <div id="tableCards" class="table-cards">
-                        <div class="table-empty">Стол пуст</div>
+                <div id="seatsTop" class="seats-top"></div>
+                <div class="table-middle">
+                    <div id="seatsLeft" class="seats-side"></div>
+                    <div class="table-felt">
+                        <div id="tableCards" class="table-cards">
+                            <div class="table-empty">Стол пуст</div>
+                        </div>
+                        <div id="deckZone" class="deck-zone"></div>
                     </div>
-                    <div id="deckZone" class="deck-zone"></div>
+                    <div id="seatsRight" class="seats-side"></div>
                 </div>
                 <div id="mySeat" class="my-seat">
                     <span id="mySeatName" class="my-seat-name">Вы</span>
