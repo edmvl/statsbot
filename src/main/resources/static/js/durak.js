@@ -628,7 +628,7 @@
 
         const img = document.createElement('img');
         img.className = 'card-img';
-        img.src = '/cards/' + id + '.png';
+        img.src = '/cards/' + id + '.png?v=2';
         img.alt = info.rank + ' ' + (SUIT_NAME[info.suit] || info.suit);
         img.draggable = false;
         img.decoding = 'async';
@@ -645,7 +645,7 @@
             + (opts.mini ? ' mini' : '');
         const img = document.createElement('img');
         img.className = 'card-img';
-        img.src = '/cards/back.png';
+        img.src = '/cards/back.png?v=2';
         img.alt = 'рубашка';
         img.draggable = false;
         el.appendChild(img);
