@@ -1266,3 +1266,197 @@ button.card {
         height: 59px;
     }
 }
+
+/* ------------------- v3: отбой поверх атаки, козырь под колодой, fullscreen ------------------- */
+
+body {
+    max-width: 960px;
+}
+
+.game-header {
+    position: relative;
+    padding-right: 46px;
+}
+
+.fullscreen-btn {
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--soft);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 21px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.fullscreen-btn:active {
+    transform: scale(0.96);
+}
+
+.table-pair {
+    position: relative;
+    display: block;
+    width: 64px;
+    height: 82px;
+    flex: 0 0 auto;
+    padding: 0;
+}
+
+.table-pair .attack-card {
+    position: absolute;
+    left: 0;
+    top: 18px;
+    z-index: 1;
+}
+
+.table-pair .defense-card {
+    position: absolute;
+    left: 18px;
+    top: 0;
+    z-index: 2;
+}
+
+.table-pair .defense-slot {
+    position: absolute;
+    left: 18px;
+    top: 0;
+    z-index: 1;
+}
+
+.table-pair.selectable:hover {
+    background: transparent;
+}
+
+.table-pair.selected {
+    background: transparent;
+    border-color: var(--accent);
+}
+
+.table-cards {
+    padding-right: 92px;
+}
+
+.deck-zone {
+    width: 86px;
+    right: 4px;
+    bottom: 4px;
+}
+
+.deck-stack {
+    position: relative;
+    width: 70px;
+    height: 94px;
+}
+
+.deck-card {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 2;
+}
+
+.trump-under {
+    position: absolute;
+    left: 24px;
+    top: 30px;
+    z-index: 1;
+}
+
+.trump-alone {
+    position: relative;
+    left: 0;
+    top: 0;
+}
+
+.deck-count {
+    margin-top: 2px;
+}
+
+.deck-label {
+    margin-top: 1px;
+}
+
+@media (max-width: 620px) {
+    .table-pair {
+        width: 60px;
+        height: 78px;
+    }
+
+    .table-pair .attack-card {
+        top: 14px;
+    }
+
+    .table-pair .defense-card,
+    .table-pair .defense-slot {
+        left: 14px;
+    }
+
+    .table-cards {
+        padding-right: 78px;
+    }
+
+    .deck-zone {
+        width: 74px;
+    }
+
+    .deck-stack {
+        width: 66px;
+        height: 90px;
+    }
+
+    .trump-under {
+        left: 20px;
+        top: 26px;
+    }
+}
+
+@media (max-width: 430px) {
+    .table-pair {
+        width: 54px;
+        height: 71px;
+    }
+
+    .table-pair .attack-card {
+        top: 12px;
+    }
+
+    .table-pair .defense-card,
+    .table-pair .defense-slot {
+        left: 12px;
+    }
+
+    .table-pair .defense-slot {
+        width: 42px;
+        height: 59px;
+    }
+
+    .table-cards {
+        padding-right: 68px;
+    }
+
+    .deck-zone {
+        width: 66px;
+    }
+
+    .deck-stack {
+        width: 58px;
+        height: 82px;
+    }
+
+    .trump-under {
+        left: 16px;
+        top: 22px;
+    }
+
+    .fullscreen-btn {
+        width: 34px;
+        height: 34px;
+        font-size: 19px;
+    }
+}

@@ -320,6 +320,7 @@
                 + (canDefend ? ' selectable' : '')
                 + (selectedPair === index ? ' selected' : '');
             const attackEl = makeCard(pair.attack, {small: true});
+            attackEl.classList.add('attack-card');
             if (!previousTableCards.has(pair.attack)) {
                 attackEl.classList.add('card-played');
             }
@@ -327,6 +328,7 @@
             pairEl.appendChild(attackEl);
             if (pair.defense) {
                 const defenseEl = makeCard(pair.defense, {small: true});
+                defenseEl.classList.add('defense-card');
                 if (!previousTableCards.has(pair.defense)) {
                     defenseEl.classList.add('card-played');
                 }
@@ -355,26 +357,29 @@
         zone.innerHTML = '';
         const stack = document.createElement('div');
         stack.className = 'deck-stack';
+
+        let trump = null;
+        if (current.trumpCard) {
+            trump = makeCard(current.trumpCard, {small: true});
+            trump.classList.add(current.deckCount > 0 ? 'trump-under' : 'trump-alone');
+            stack.appendChild(trump);
+        }
         if (current.deckCount > 0) {
             const back = makeBack({small: true});
             back.classList.add('deck-card');
             stack.appendChild(back);
         }
+        zone.appendChild(stack);
+
         const count = document.createElement('span');
         count.className = 'deck-count';
         count.textContent = 'Колода: ' + current.deckCount;
-        zone.appendChild(stack);
         zone.appendChild(count);
-
-        if (current.trumpCard) {
-            const trump = document.createElement('div');
-            trump.className = 'deck-trump';
+        if (trump) {
             const label = document.createElement('span');
             label.className = 'deck-label';
             label.textContent = 'Козырь';
-            trump.appendChild(makeCard(current.trumpCard, {small: true}));
-            trump.appendChild(label);
-            zone.appendChild(trump);
+            zone.appendChild(label);
         }
     }
 
@@ -718,11 +723,53 @@
     connect();
     loadTop();
 
-    if (tg && typeof tg.ready === 'function') {
-        tg.ready();
+    function setupFullscreen() {
+        if (!tg) {
+            return;
+        }
+        try {
+            if (typeof tg.disableVerticalSwipes === 'function') {
+                tg.disableVerticalSwipes();
+            }
+        } catch (e) {
+            // старый клиент Telegram
+        }
+        if (typeof tg.requestFullscreen !== 'function') {
+            return;
+        }
+        const button = $('fullscreenBtn');
+        button.hidden = false;
+        button.addEventListener('click', function () {
+            try {
+                if (tg.isFullscreen) {
+                    tg.exitFullscreen();
+                } else {
+                    tg.requestFullscreen();
+                }
+            } catch (e) {
+                toast('Полноэкранный режим недоступен в этой версии Telegram');
+            }
+        });
+        // Пытаемся сразу развернуть игру; если клиент требует жест — останется кнопка.
+        setTimeout(function () {
+            try {
+                if (!tg.isFullscreen) {
+                    tg.requestFullscreen();
+                }
+            } catch (e) {
+                // останется кнопка
+            }
+        }, 350);
     }
-    if (tg && typeof tg.expand === 'function') {
-        tg.expand();
+
+    if (tg) {
+        if (typeof tg.ready === 'function') {
+            tg.ready();
+        }
+        if (typeof tg.expand === 'function') {
+            tg.expand();
+        }
+        setupFullscreen();
     }
 
     setInterval(function () {
