@@ -140,6 +140,7 @@ public class DurakService {
             int index = room.players.indexOf(player);
             boolean wasActive = room.attackerIndex == index || room.defenderIndex == index;
             player.connected = false;
+            player.forfeited = true;
             player.out = true;
             player.hand.clear();
             addLog(room, player.name + " вышел из игры");
@@ -417,9 +418,11 @@ public class DurakService {
         room.trumpSuit = room.trumpCard.suit();
         room.loserId = null;
         room.finishedAt = 0;
+        room.scored = false;
         for (DurakPlayer player : room.players) {
             player.hand.clear();
             player.out = false;
+            player.forfeited = false;
             player.connected = true;
         }
         for (int i = 0; i < HAND_SIZE; i++) {

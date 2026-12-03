@@ -34,6 +34,10 @@ public class DurakRoom {
     public int attackerIndex = -1;
     public int defenderIndex = -1;
     public String loserId;
+    /** Очки за партию уже начислены. */
+    public boolean scored;
+    /** В какие чаты уже отправляли приглашение (чтобы не спамить). */
+    public final List<String> invitedChats = new ArrayList<>();
     public final List<String> log = new ArrayList<>();
     public final long createdAt = System.currentTimeMillis();
     public long finishedAt;

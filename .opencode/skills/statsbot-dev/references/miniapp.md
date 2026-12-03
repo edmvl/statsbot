@@ -63,7 +63,8 @@
 | `/app/error` (`error.html`) | ошибки 403/404/500 | — |
 
 API: `/app/access` (JSON прав для меню), `/api/feedback/users?q=` (поиск пользователя),
-`/api/ads/**`, `/images`, `/avatar/{id}`, `/send` (только супер-админ).
+`/api/ads/**`, `/app/durak/top` (топ дурака), `/app/durak/invite` (приглашение ботом),
+`/images`, `/avatar/{id}`, `/send` (только супер-админ).
 
 ## Шаблоны и темы
 

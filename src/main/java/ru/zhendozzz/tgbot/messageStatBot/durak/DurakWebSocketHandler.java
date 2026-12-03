@@ -25,12 +25,14 @@ public class DurakWebSocketHandler extends TextWebSocketHandler {
     static final String USER_ID_ATTRIBUTE = "durakUserId";
 
     private final DurakService service;
+    private final DurakScoreService scoreService;
     private final LogRepo logRepo;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final Map<String, Client> clients = new ConcurrentHashMap<>();
 
-    public DurakWebSocketHandler(DurakService service, LogRepo logRepo) {
+    public DurakWebSocketHandler(DurakService service, DurakScoreService scoreService, LogRepo logRepo) {
         this.service = service;
+        this.scoreService = scoreService;
         this.logRepo = logRepo;
     }
 
@@ -220,6 +222,11 @@ public class DurakWebSocketHandler extends TextWebSocketHandler {
     // --------------------------------------------------------------- отправка
 
     private void pushRoom(DurakRoom room) {
+        try {
+            scoreService.awardIfFinished(room);
+        } catch (Exception e) {
+            log.warn("durak: не удалось начислить очки за партию {}: {}", room.id, e.getMessage());
+        }
         for (Client client : clients.values()) {
             if (room.id.equals(client.roomId)) {
                 send(client, service.state(room, client.userId));

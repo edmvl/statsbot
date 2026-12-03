@@ -22,7 +22,7 @@
         <div class="panel">
             <h2>Создать комнату</h2>
             <form id="createForm" class="create-form">
-                <input id="roomName" type="text" maxlength="48" placeholder="Название стола (необязательно)">
+                <input id="createRoomName" type="text" maxlength="48" placeholder="Название стола (необязательно)">
                 <label class="field">
                     <span>Игроков</span>
                     <select id="maxPlayers">
@@ -42,6 +42,15 @@
                 <button type="button" id="refreshBtn" class="link-btn">Обновить</button>
             </div>
             <div id="rooms" class="rooms">
+                <p class="empty">Загрузка…</p>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-title-row">
+                <h2>Топ игроков</h2>
+            </div>
+            <div id="topList" class="top-list">
                 <p class="empty">Загрузка…</p>
             </div>
         </div>
@@ -74,10 +83,18 @@
         </div>
 
         <div id="tableWrap" hidden>
-            <div id="opponents" class="opponents"></div>
-
-            <div id="table" class="table">
-                <div class="table-empty">Стол пуст</div>
+            <div class="table-area">
+                <div id="seats" class="seats"></div>
+                <div class="table-felt">
+                    <div id="tableCards" class="table-cards">
+                        <div class="table-empty">Стол пуст</div>
+                    </div>
+                    <div id="deckZone" class="deck-zone"></div>
+                </div>
+                <div id="mySeat" class="my-seat">
+                    <span id="mySeatName" class="my-seat-name">Вы</span>
+                    <span id="mySeatBadges" class="my-seat-badges"></span>
+                </div>
             </div>
 
             <p id="status" class="status"></p>
@@ -102,12 +119,32 @@
                 <p id="finishText"></p>
                 <div class="actions">
                     <button type="button" id="newGameBtn" class="primary-btn">В лобби</button>
-                    <button type="button" id="inviteFinishedBtn" class="secondary-btn">Позвать ещё</button>
                 </div>
             </div>
         </div>
     </section>
 </main>
+
+<!-- Приглашение отправляет бот в выбранный чат, где он состоит. -->
+<div id="inviteModal" class="modal" hidden>
+    <div class="modal-card">
+        <h2>Пригласить в чат</h2>
+        <p class="hint">Выберите чат — бот отправит туда сообщение с кнопкой «Открыть стол».</p>
+        <select id="inviteChat" class="modal-select"
+                th:if="${chats != null and !#lists.isEmpty(chats)}">
+            <option th:each="chat : ${chats}"
+                    th:value="${chat.chatId}"
+                    th:text="${chat.chatName != null ? chat.chatName : chat.chatId}"></option>
+        </select>
+        <p class="hint" th:if="${chats == null or #lists.isEmpty(chats)}">
+            Бот пока не состоит ни в одной группе.
+        </p>
+        <div class="actions">
+            <button type="button" id="sendInviteBtn" class="primary-btn">Отправить</button>
+            <button type="button" id="cancelInviteBtn" class="secondary-btn">Отмена</button>
+        </div>
+    </div>
+</div>
 
 <div id="toast" class="toast" hidden></div>
 

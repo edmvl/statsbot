@@ -15,6 +15,9 @@
     let reconnectTimer = null;
     let toastTimer = null;
     let reconnectAttempts = 0;
+    let previousTableCards = new Set();
+    let currentRoomId = null;
+    let inviteRoomId = null;
 
     function startParam() {
         try {
@@ -156,6 +159,10 @@
             return;
         }
         const room = current.room;
+        if (currentRoomId !== room.id) {
+            currentRoomId = room.id;
+            previousTableCards = new Set();
+        }
         $('roomName').textContent = room.name || ('Стол ' + room.id);
         $('roomCode').textContent = 'Комната ' + room.id;
         $('trumpStat').textContent = current.trumpCard ? 'Козырь: ' + cardText(current.trumpCard) : 'Козырь: —';
@@ -171,13 +178,16 @@
         if (room.status === 'WAITING') {
             renderWaiting();
         } else if (room.status === 'PLAYING') {
-            renderPlayers();
+            renderSeats();
+            renderMySeat();
             renderTable();
+            renderDeck();
             renderHand();
             renderStatus();
             renderLog();
         } else {
             renderFinished();
+            loadTop();
         }
     }
 
@@ -202,30 +212,35 @@
         $('leaveBtn').hidden = false;
     }
 
-    function renderPlayers() {
-        const wrap = $('opponents');
+    function renderSeats() {
+        const wrap = $('seats');
         wrap.innerHTML = '';
-        current.players.forEach(function (player) {
-            if (player.id === myId) {
-                return;
-            }
-            const card = document.createElement('div');
-            card.className = 'opponent' + (player.attacker || player.defender ? ' active' : '');
+        const opponents = current.players.filter(function (player) {
+            return player.id !== myId;
+        });
+        opponents.forEach(function (player, index) {
+            const seat = document.createElement('div');
+            seat.className = 'seat seat-' + seatPosition(opponents.length, index)
+                + (player.attacker || player.defender ? ' active' : '');
+
             const head = document.createElement('div');
-            head.className = 'opponent-head';
+            head.className = 'seat-head';
             const name = document.createElement('span');
-            name.className = 'opponent-name';
+            name.className = 'seat-name';
             name.textContent = player.name;
             head.appendChild(name);
+            const badges = document.createElement('span');
+            badges.className = 'seat-badges';
             if (player.attacker) {
-                head.appendChild(badge('ходит', true));
+                badges.appendChild(badge('ходит', true));
             } else if (player.defender) {
-                head.appendChild(badge('отбивается', false));
+                badges.appendChild(badge('отбивается', false));
             }
-            card.appendChild(head);
+            seat.appendChild(head);
+            seat.appendChild(badges);
 
             const meta = document.createElement('div');
-            meta.className = 'opponent-meta';
+            meta.className = 'seat-meta';
             const mini = document.createElement('span');
             mini.className = 'mini-cards';
             const count = Math.min(player.count, 6);
@@ -236,24 +251,53 @@
             }
             meta.appendChild(mini);
             const info = document.createElement('span');
-            info.textContent = player.count + ' карт' + (player.connected ? '' : ' · нет связи');
-            if (player.out) {
-                info.textContent = 'вышел';
+            info.textContent = player.out ? 'вышел' : player.count + ' карт';
+            if (!player.connected) {
+                info.textContent += ' · нет связи';
             }
             meta.appendChild(info);
-            card.appendChild(meta);
-            wrap.appendChild(card);
+            seat.appendChild(meta);
+            wrap.appendChild(seat);
         });
     }
 
+    function seatPosition(count, index) {
+        if (count <= 1) {
+            return 'top';
+        }
+        if (count === 2) {
+            return index === 0 ? 'top-left' : 'top-right';
+        }
+        if (count === 3) {
+            return ['top', 'left', 'right'][index] || 'top';
+        }
+        return ['top-left', 'top-right', 'left', 'right'][index] || 'top';
+    }
+
+    function renderMySeat() {
+        const me = (current.players || []).filter(function (player) {
+            return player.id === myId;
+        })[0];
+        $('mySeatName').textContent = me ? me.name + ' (вы)' : 'Вы';
+        const badges = $('mySeatBadges');
+        badges.innerHTML = '';
+        if (me && me.attacker) {
+            badges.appendChild(badge('ходите', true));
+        } else if (me && me.defender) {
+            badges.appendChild(badge('отбиваетесь', false));
+        }
+    }
+
     function renderTable() {
-        const table = $('table');
+        const table = $('tableCards');
         table.innerHTML = '';
+        const nextCards = new Set();
         if (!current.table.length) {
             const empty = document.createElement('div');
             empty.className = 'table-empty';
             empty.textContent = current.defenderId === myId ? 'Ждём карту от атакующего' : 'Стол пуст';
             table.appendChild(empty);
+            previousTableCards = nextCards;
             return;
         }
         current.table.forEach(function (pair, index) {
@@ -262,13 +306,22 @@
             pairEl.className = 'table-pair'
                 + (canDefend ? ' selectable' : '')
                 + (selectedPair === index ? ' selected' : '');
-            pairEl.appendChild(makeCard(pair.attack, {small: true}));
+            const attackEl = makeCard(pair.attack, {small: true});
+            if (!previousTableCards.has(pair.attack)) {
+                attackEl.classList.add('card-played');
+            }
+            nextCards.add(pair.attack);
+            pairEl.appendChild(attackEl);
             if (pair.defense) {
-                pairEl.appendChild(makeCard(pair.defense, {small: true}));
+                const defenseEl = makeCard(pair.defense, {small: true});
+                if (!previousTableCards.has(pair.defense)) {
+                    defenseEl.classList.add('card-played');
+                }
+                nextCards.add(pair.defense);
+                pairEl.appendChild(defenseEl);
             } else {
                 const slot = document.createElement('div');
-                slot.className = 'card back small';
-                slot.title = 'Ждёт ответа';
+                slot.className = 'defense-slot';
                 pairEl.appendChild(slot);
             }
             if (canDefend) {
@@ -281,6 +334,38 @@
             }
             table.appendChild(pairEl);
         });
+        previousTableCards = nextCards;
+    }
+
+    function renderDeck() {
+        const zone = $('deckZone');
+        zone.innerHTML = '';
+        const stack = document.createElement('div');
+        stack.className = 'deck-stack';
+        if (current.deckCount > 0) {
+            for (let i = 0; i < Math.min(3, current.deckCount); i++) {
+                const back = document.createElement('div');
+                back.className = 'card back small deck-card';
+                back.style.transform = 'translate(' + (i * 2) + 'px,' + (-i * 2) + 'px)';
+                stack.appendChild(back);
+            }
+        }
+        const count = document.createElement('span');
+        count.className = 'deck-count';
+        count.textContent = 'Колода: ' + current.deckCount;
+        zone.appendChild(stack);
+        zone.appendChild(count);
+
+        if (current.trumpCard) {
+            const trump = document.createElement('div');
+            trump.className = 'deck-trump';
+            const label = document.createElement('span');
+            label.className = 'deck-label';
+            label.textContent = 'Козырь';
+            trump.appendChild(makeCard(current.trumpCard, {small: true}));
+            trump.appendChild(label);
+            zone.appendChild(trump);
+        }
     }
 
     function renderHand() {
@@ -288,9 +373,14 @@
         hand.innerHTML = '';
         const cards = (current.you && current.you.hand) || [];
         $('handCount').textContent = cards.length ? '(' + cards.length + ')' : '';
-        cards.forEach(function (cardId) {
+        const middle = (cards.length - 1) / 2;
+        cards.forEach(function (cardId, index) {
             const playable = isPlayable(cardId);
             const el = makeCard(cardId, {playable: playable, interactive: true});
+            const offset = index - middle;
+            el.style.setProperty('--tilt', Math.max(-10, Math.min(10, offset * 2.2)) + 'deg');
+            el.style.setProperty('--lift', Math.abs(offset) * 1.5 + 'px');
+            el.style.zIndex = String(index + 1);
             el.addEventListener('click', function () {
                 playCard(cardId);
             });
@@ -389,6 +479,50 @@
         }
     }
 
+    function loadTop() {
+        fetch('/app/durak/top', {headers: {'Accept': 'application/json'}})
+            .then(function (response) {
+                return response.ok ? response.json() : [];
+            })
+            .then(renderTop)
+            .catch(function () {
+                // топ не критичен для игры
+            });
+    }
+
+    function renderTop(list) {
+        const wrap = $('topList');
+        wrap.innerHTML = '';
+        if (!list || !list.length) {
+            const empty = document.createElement('p');
+            empty.className = 'empty';
+            empty.textContent = 'Пока никто не выигрывал — станьте первым.';
+            wrap.appendChild(empty);
+            return;
+        }
+        list.forEach(function (row) {
+            const item = document.createElement('div');
+            item.className = 'top-row';
+            const place = document.createElement('span');
+            place.className = 'top-place' + (row.place <= 3 ? ' top-place-' + row.place : '');
+            place.textContent = row.place;
+            const name = document.createElement('span');
+            name.className = 'top-name';
+            name.textContent = row.name || 'Игрок';
+            const points = document.createElement('span');
+            points.className = 'top-points';
+            points.textContent = row.points + ' очк.';
+            const wins = document.createElement('span');
+            wins.className = 'top-wins';
+            wins.textContent = row.wins + ' поб.';
+            item.appendChild(place);
+            item.appendChild(name);
+            item.appendChild(points);
+            item.appendChild(wins);
+            wrap.appendChild(item);
+        });
+    }
+
     function showLobby() {
         $('lobby').hidden = false;
         $('room').hidden = true;
@@ -405,33 +539,53 @@
         }
     }
 
-    function invite(roomId) {
-        if (!roomId) {
+    function openInviteModal() {
+        if (!current) {
             return;
         }
-        const bot = (document.body.dataset.bot || '').replace('@', '');
-        const link = bot
-            ? 'https://t.me/' + bot + '?startapp=durak_' + encodeURIComponent(roomId)
-            : location.origin + '/app/durak';
-        if (tg && typeof tg.switchInlineQuery === 'function') {
-            try {
-                tg.switchInlineQuery('durak_' + roomId, ['groups', 'channels', 'users']);
-                return;
-            } catch (e) {
-                // ниже — запасной вариант
+        inviteRoomId = current.room.id;
+        const select = $('inviteChat');
+        const available = select && select.options.length > 0;
+        $('sendInviteBtn').disabled = !available;
+        $('inviteModal').hidden = false;
+    }
+
+    function closeInviteModal() {
+        $('inviteModal').hidden = true;
+        inviteRoomId = null;
+    }
+
+    function sendInvite() {
+        if (!inviteRoomId) {
+            return;
+        }
+        const select = $('inviteChat');
+        const chatId = select ? select.value : '';
+        if (!chatId) {
+            toast('Выберите чат');
+            return;
+        }
+        const button = $('sendInviteBtn');
+        button.disabled = true;
+        fetch('/app/durak/invite', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'},
+            body: new URLSearchParams({roomId: inviteRoomId, chatId: chatId})
+        }).then(function (response) {
+            return response.json().then(function (data) {
+                return {ok: response.ok, data: data};
+            });
+        }).then(function (result) {
+            if (!result.ok) {
+                throw new Error(result.data.error || 'Не удалось отправить приглашение');
             }
-        }
-        if (tg && typeof tg.openTelegramLink === 'function') {
-            tg.openTelegramLink('https://t.me/share/url?url=' + encodeURIComponent(link)
-                + '&text=' + encodeURIComponent('Присоединяйтесь в дурака!'));
-            return;
-        }
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(link);
-            toast('Ссылка скопирована');
-        } else {
-            toast(link);
-        }
+            closeInviteModal();
+            toast('Приглашение отправлено: ' + (result.data.chatName || 'в чат'));
+        }).catch(function (error) {
+            toast(error.message);
+        }).finally(function () {
+            button.disabled = false;
+        });
     }
 
     // ------------------------------------------------------------- карты и DOM
@@ -519,7 +673,7 @@
     $('createForm').addEventListener('submit', function (event) {
         event.preventDefault();
         const max = Number($('maxPlayers').value) || 4;
-        send({t: 'create', name: $('roomName').value, maxPlayers: max});
+        send({t: 'create', name: $('createRoomName').value, maxPlayers: max});
     });
 
     $('refreshBtn').addEventListener('click', function () {
@@ -530,17 +684,9 @@
         send({t: 'start'});
     });
 
-    $('inviteBtn').addEventListener('click', function () {
-        if (current) {
-            invite(current.room.id);
-        }
-    });
-
-    $('inviteFinishedBtn').addEventListener('click', function () {
-        if (current) {
-            invite(current.room.id);
-        }
-    });
+    $('inviteBtn').addEventListener('click', openInviteModal);
+    $('sendInviteBtn').addEventListener('click', sendInvite);
+    $('cancelInviteBtn').addEventListener('click', closeInviteModal);
 
     $('leaveBtn').addEventListener('click', leaveRoom);
     $('leaveGameBtn').addEventListener('click', leaveRoom);
@@ -557,6 +703,7 @@
 
     autoJoin = startParam();
     connect();
+    loadTop();
 
     if (tg && typeof tg.ready === 'function') {
         tg.ready();

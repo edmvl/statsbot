@@ -2,6 +2,7 @@ package ru.zhendozzz.tgbot.messageStatBot.repo;
 
 import ru.zhendozzz.tgbot.messageStatBot.dto.ChatMemberViewDto;
 import ru.zhendozzz.tgbot.messageStatBot.dto.ChatMessageDto;
+import ru.zhendozzz.tgbot.messageStatBot.dto.ChatOptionDto;
 import ru.zhendozzz.tgbot.messageStatBot.dto.ChatViewDto;
 import ru.zhendozzz.tgbot.messageStatBot.dto.ChattyDaysDto;
 import ru.zhendozzz.tgbot.messageStatBot.dto.PrivateChatDto;
@@ -154,6 +155,11 @@ public interface LogRepo extends JpaRepository<Log, Long> {
             + "         user_name, id) as name "
             + "from users where id in (:ids)", nativeQuery = true)
     List<UserNameDto> findNamesByIds(@Param("ids") Collection<String> ids);
+
+    @Query(value = "select chat_id as chatId, max(chat_name) as chatName "
+            + "from log where chat_id like '-%' group by chat_id order by max(date_time) desc",
+            nativeQuery = true)
+    List<ChatOptionDto> findGroupChats();
 
     @Query(value = "select t.chat_id as chatId, "
             + "to_char(t.date_time, 'DD.MM.YYYY HH24:MI') as lastMessage, "
