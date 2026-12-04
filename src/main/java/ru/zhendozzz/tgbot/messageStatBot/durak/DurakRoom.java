@@ -1,7 +1,9 @@
 package ru.zhendozzz.tgbot.messageStatBot.durak;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /** Стол дурака: игроки, колода, текущая пара карт и чей ход. */
 public class DurakRoom {
@@ -45,6 +47,8 @@ public class DurakRoom {
     public int attackerIndex = -1;
     public int defenderIndex = -1;
     public String loserId;
+    /** Кто из атакующих уже сказал «бито» в текущем коне. */
+    public final Set<String> passedAttackers = new LinkedHashSet<>();
     /** Очки за партию уже начислены. */
     public boolean scored;
     /** В какие чаты уже отправляли приглашение (чтобы не спамить). */

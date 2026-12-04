@@ -162,6 +162,27 @@ class DurakServiceTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    void boutEndsOnlyWhenAllAttackersWithCardsSayBito() {
+        DurakRoom room = threePlayers();
+        prepare(room, "S",
+                List.of(card("H", 6)),
+                List.of(card("H", 8)),
+                List.of(card("H", 6)));
+
+        service.attack(room.id, "u1", "6H");
+        service.defend(room.id, "u2", 0, "8H");
+        service.pass(room.id, "u1");
+
+        assertThat(room.table).hasSize(1);
+        assertThat(room.passedAttackers).contains("u1");
+
+        service.pass(room.id, "u3");
+
+        assertThat(room.table).isEmpty();
+        assertThat(room.passedAttackers).isEmpty();
+    }
+
     private DurakRoom room(int players) {
         DurakRoom room = service.create("u1", "A", "test", players);
         for (int i = 2; i <= players; i++) {

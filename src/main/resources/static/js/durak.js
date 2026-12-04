@@ -498,6 +498,13 @@
         const status = $('status');
         const passBtn = $('passBtn');
         const takeBtn = $('takeBtn');
+        const passed = current.passed || [];
+        const waiting = current.waitingForPass || [];
+        const allDefended = current.table.length > 0
+            && current.table.every(function (pair) {
+                return !!pair.defense;
+            });
+        const iPassed = passed.indexOf(myId) >= 0;
         passBtn.hidden = !(current.actions && current.actions.pass);
         takeBtn.hidden = !(current.actions && current.actions.take);
 
@@ -506,6 +513,8 @@
                 status.textContent = 'Ждём ход от ' + playerName(current.attackerId) + '.';
             } else if (selectedPair !== null) {
                 status.innerHTML = 'Выберите карту, чтобы отбить <strong>' + cardText(current.table[selectedPair].attack) + '</strong>.';
+            } else if (allDefended) {
+                status.textContent = 'Все карты отбиты. Ждём «Бито» от атакующих.';
             } else {
                 status.innerHTML = 'Вы отбиваетесь. Выберите карту или нажмите «Взять».';
             }
@@ -513,15 +522,31 @@
             if (!current.table.length) {
                 status.textContent = 'Ваш ход: выберите карту для атаки.';
             } else if (current.actions && current.actions.pass) {
-                status.textContent = 'Все карты отбиты. Нажмите «Бито», чтобы завершить ход.';
+                status.textContent = current.actions.attack && current.actions.attack.length
+                    ? 'Все карты отбиты. Подкиньте карту или нажмите «Бито».'
+                    : 'Все карты отбиты. Нажмите «Бито».';
+            } else if (iPassed) {
+                status.textContent = 'Вы сказали «Бито». Ждём: ' + (waiting.length ? waiting.join(', ') : 'остальных') + '.';
+            } else if (allDefended) {
+                status.textContent = 'Все карты отбиты. Ждём «Бито»: ' + (waiting.length ? waiting.join(', ') : 'остальных') + '.';
             } else {
                 status.textContent = 'Ваш ход: подкиньте карту того же достоинства.';
             }
         } else {
             const attacker = playerName(current.attackerId);
-            const canThrow = current.actions && current.actions.attack && current.actions.attack.length;
-            status.innerHTML = 'Ждём ход от <strong>' + escapeHtml(attacker) + '</strong>.'
-                + (canThrow ? ' Можно подкинуть карту.' : '');
+            if (current.actions && current.actions.pass) {
+                status.textContent = current.actions.attack && current.actions.attack.length
+                    ? 'Все карты отбиты. Подкиньте карту или нажмите «Бито».'
+                    : 'Все карты отбиты. Нажмите «Бито».';
+            } else if (iPassed) {
+                status.textContent = 'Вы сказали «Бито». Ждём: ' + (waiting.length ? waiting.join(', ') : 'остальных') + '.';
+            } else if (allDefended) {
+                status.textContent = 'Все карты отбиты. Ждём «Бито»: ' + (waiting.length ? waiting.join(', ') : 'остальных') + '.';
+            } else {
+                const canThrow = current.actions && current.actions.attack && current.actions.attack.length;
+                status.innerHTML = 'Ждём ход от <strong>' + escapeHtml(attacker) + '</strong>.'
+                    + (canThrow ? ' Можно подкинуть карту.' : '');
+            }
         }
     }
 
