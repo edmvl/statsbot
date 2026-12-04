@@ -21,6 +21,8 @@ import ru.zhendozzz.tgbot.messageStatBot.durak.DurakService;
 import ru.zhendozzz.tgbot.messageStatBot.message_executor.MessageExecutor;
 import ru.zhendozzz.tgbot.messageStatBot.repo.LogRepo;
 import ru.zhendozzz.tgbot.messageStatBot.service.CurrentUserService;
+import ru.zhendozzz.tgbot.messageStatBot.service.SettingsService;
+import ru.zhendozzz.tgbot.messageStatBot.util.enums.ChatSettingConstants;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
@@ -28,6 +30,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * Страница дурака. Сама игра идёт по WebSocket {@code /ws/durak}; здесь — проверка
@@ -45,6 +48,7 @@ public class DurakController {
     private final DurakScoreService scoreService;
     private final LogRepo logRepo;
     private final MessageExecutor messageExecutor;
+    private final SettingsService settingsService;
 
     @Value("${telegram.bot.username}")
     private String botUsername;
@@ -54,13 +58,15 @@ public class DurakController {
             DurakService durakService,
             DurakScoreService scoreService,
             LogRepo logRepo,
-            MessageExecutor messageExecutor
+            MessageExecutor messageExecutor,
+            SettingsService settingsService
     ) {
         this.currentUserService = currentUserService;
         this.durakService = durakService;
         this.scoreService = scoreService;
         this.logRepo = logRepo;
         this.messageExecutor = messageExecutor;
+        this.settingsService = settingsService;
     }
 
     @GetMapping
@@ -122,6 +128,10 @@ public class DurakController {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             return Map.of("error", "Чат не найден");
         }
+        if (!settingsService.isEnabled(chatId, ChatSettingConstants.ENABLE_DURAK_INVITES)) {
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            return Map.of("error", "В этом чате приглашения в игры отключены");
+        }
         String status;
         try {
             status = messageExecutor.getUserStatusInChat(chatId, userId);
@@ -167,7 +177,17 @@ public class DurakController {
             return Map.of("error", "Не удалось отправить сообщение в чат");
         }
         synchronized (room) {
+            if (room.status != DurakRoom.Status.WAITING) {
+                try {
+                    messageExecutor.deleteMessage(Long.valueOf(chatId), messageId);
+                } catch (Exception e) {
+                    log.warn("durak: не удалось удалить позднее приглашение {}: {}", messageId, e.getMessage());
+                }
+                response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                return Map.of("error", "Игра уже началась");
+            }
             room.invitedChats.add(chatId);
+            room.invites.add(new DurakRoom.Invite(chatId, messageId));
             if (Objects.isNull(room.resultChatId)) {
                 room.resultChatId = chatId;
             }
@@ -181,7 +201,10 @@ public class DurakController {
 
     private List<ChatOptionDto> groupChats() {
         try {
-            return logRepo.findGroupChats();
+            return logRepo.findGroupChats().stream()
+                    .filter(chat -> settingsService.isEnabled(
+                            chat.getChatId(), ChatSettingConstants.ENABLE_DURAK_INVITES))
+                    .collect(Collectors.toList());
         } catch (Exception e) {
             log.warn("durak: не удалось загрузить список чатов: {}", e.getMessage());
             return List.of();

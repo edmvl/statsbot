@@ -27,15 +27,18 @@ public class DurakWebSocketHandler extends TextWebSocketHandler {
     private final DurakService service;
     private final DurakScoreService scoreService;
     private final DurakNotifyService notifyService;
+    private final DurakInviteService inviteService;
     private final LogRepo logRepo;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final Map<String, Client> clients = new ConcurrentHashMap<>();
 
     public DurakWebSocketHandler(DurakService service, DurakScoreService scoreService,
-                                 DurakNotifyService notifyService, LogRepo logRepo) {
+                                 DurakNotifyService notifyService, DurakInviteService inviteService,
+                                 LogRepo logRepo) {
         this.service = service;
         this.scoreService = scoreService;
         this.notifyService = notifyService;
+        this.inviteService = inviteService;
         this.logRepo = logRepo;
     }
 
@@ -84,11 +87,15 @@ public class DurakWebSocketHandler extends TextWebSocketHandler {
             return;
         }
         if (Objects.nonNull(client.roomId)) {
+            DurakRoom room = service.find(client.roomId);
             boolean anotherConnection = clients.values().stream()
                     .anyMatch(other -> other != client && other.userId.equals(client.userId));
             if (!anotherConnection) {
                 service.disconnect(client.roomId, client.userId);
-                DurakRoom room = service.find(client.roomId);
+                if (Objects.nonNull(room) && room.status == DurakRoom.Status.WAITING
+                        && room.players.isEmpty()) {
+                    inviteService.deleteInvites(room);
+                }
                 if (Objects.nonNull(room)) {
                     pushRoom(room);
                 }
@@ -151,6 +158,7 @@ public class DurakWebSocketHandler extends TextWebSocketHandler {
     private void start(Client client) {
         DurakRoom room = currentRoom(client);
         service.start(room.id, client.userId);
+        inviteService.deleteInvites(room);
         pushRoom(room);
         sendLobby();
     }
@@ -192,9 +200,13 @@ public class DurakWebSocketHandler extends TextWebSocketHandler {
             return;
         }
         String roomId = client.roomId;
+        DurakRoom room = service.find(roomId);
         service.leave(roomId, client.userId);
         client.roomId = null;
-        DurakRoom room = service.find(roomId);
+        if (Objects.nonNull(room) && room.status == DurakRoom.Status.WAITING
+                && room.players.isEmpty()) {
+            inviteService.deleteInvites(room);
+        }
         if (Objects.nonNull(room)) {
             pushRoom(room);
         }
@@ -208,10 +220,18 @@ public class DurakWebSocketHandler extends TextWebSocketHandler {
                 throw new IllegalArgumentException("Вы уже в игре — вернитесь к столу");
             }
             service.leave(existing.id, client.userId);
+            if (existing.status == DurakRoom.Status.WAITING && existing.players.isEmpty()) {
+                inviteService.deleteInvites(existing);
+            }
             client.roomId = null;
         }
         if (Objects.nonNull(client.roomId)) {
+            DurakRoom room = service.find(client.roomId);
             service.leave(client.roomId, client.userId);
+            if (Objects.nonNull(room) && room.status == DurakRoom.Status.WAITING
+                    && room.players.isEmpty()) {
+                inviteService.deleteInvites(room);
+            }
             client.roomId = null;
         }
     }

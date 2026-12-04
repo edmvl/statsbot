@@ -20,6 +20,17 @@ public class DurakRoom {
         }
     }
 
+    /** Отправленное в чат приглашение: нужно, чтобы удалить его при старте/закрытии. */
+    public static class Invite {
+        public final String chatId;
+        public final Integer messageId;
+
+        public Invite(String chatId, Integer messageId) {
+            this.chatId = chatId;
+            this.messageId = messageId;
+        }
+    }
+
     public final String id;
     public String name;
     public String creatorId;
@@ -38,6 +49,9 @@ public class DurakRoom {
     public boolean scored;
     /** В какие чаты уже отправляли приглашение (чтобы не спамить). */
     public final List<String> invitedChats = new ArrayList<>();
+    /** Отправленные приглашения с id сообщений. */
+    public final List<Invite> invites = new ArrayList<>();
+    public boolean invitesDeleted;
     /** Чат, куда бот сообщит итог партии (первый, куда отправили приглашение). */
     public String resultChatId;
     public boolean resultNotified;

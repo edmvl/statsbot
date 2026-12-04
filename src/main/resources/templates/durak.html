@@ -131,7 +131,7 @@
                     th:text="${chat.chatName != null ? chat.chatName : chat.chatId}"></option>
         </select>
         <p class="hint" th:if="${chats == null or #lists.isEmpty(chats)}">
-            Бот пока не состоит ни в одной группе.
+            Нет чатов с включённой настройкой «Приглашения в игры». Включите её в настройках чата.
         </p>
         <div class="actions">
             <button type="button" id="sendInviteBtn" class="primary-btn">Отправить</button>
