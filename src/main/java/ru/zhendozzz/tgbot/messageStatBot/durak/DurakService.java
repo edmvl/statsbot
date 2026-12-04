@@ -236,7 +236,7 @@ public class DurakService {
             requirePlaying(room);
             DurakPlayer player = requirePlayer(room, userId);
             if (!isAttacker(room, player)) {
-                throw new IllegalArgumentException("Закончить ход может только атакующий");
+                throw new IllegalArgumentException("Закончить ход может только ходящий");
             }
             if (room.table.isEmpty()) {
                 throw new IllegalArgumentException("Сначала нужно сходить");

@@ -1808,3 +1808,43 @@ body.in-game .table-cards {
     background: var(--good);
     opacity: 1;
 }
+
+/* ------------------- v5: колода боком, козырь прямо, тень забранного козыря ------------------- */
+
+.deck-rotor {
+    width: 64px;
+    height: 100px;
+}
+
+.deck-rotor .deck-stack {
+    width: 64px;
+    height: 100px;
+}
+
+.deck-rotor .deck-card {
+    position: absolute;
+    left: 64px;
+    top: 0;
+    transform: rotate(90deg);
+    transform-origin: top left;
+    z-index: 2;
+}
+
+.deck-rotor .trump-under {
+    position: absolute;
+    left: 9px;
+    top: 36px;
+    transform: none;
+    z-index: 1;
+}
+
+.trump-ghost {
+    position: absolute;
+    left: 9px;
+    top: 36px;
+    z-index: 1;
+    opacity: 0.22;
+    filter: grayscale(0.65);
+    outline: 1px dashed var(--line);
+    outline-offset: 1px;
+}

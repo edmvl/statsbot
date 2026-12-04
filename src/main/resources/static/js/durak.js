@@ -354,7 +354,9 @@
         if (!current.table.length) {
             const empty = document.createElement('div');
             empty.className = 'table-empty';
-            empty.textContent = current.defenderId === myId ? 'Ждём карту от атакующего' : 'Стол пуст';
+            empty.textContent = current.attackerId === myId
+                ? 'Стол пуст'
+                : 'Ждём ход от ' + playerName(current.attackerId);
             table.appendChild(empty);
             previousTableCards = nextCards;
             return;
@@ -407,7 +409,7 @@
         let trump = null;
         if (current.trumpCard) {
             trump = makeCard(current.trumpCard, {small: true});
-            trump.classList.add(current.deckCount > 0 ? 'trump-under' : 'trump-alone');
+            trump.classList.add(current.deckCount > 0 ? 'trump-under' : 'trump-ghost');
             stack.appendChild(trump);
         }
         if (current.deckCount > 0) {
@@ -427,7 +429,9 @@
         if (trump) {
             const label = document.createElement('span');
             label.className = 'deck-label';
-            label.textContent = 'Козырь';
+            label.textContent = current.deckCount > 0
+                ? 'Козырь: ' + cardText(current.trumpCard)
+                : 'Козырь был: ' + cardText(current.trumpCard);
             zone.appendChild(label);
         }
     }
@@ -499,19 +503,25 @@
 
         if (current.defenderId === myId) {
             if (!current.table.length) {
-                status.textContent = 'Ждём карту от атакующего.';
+                status.textContent = 'Ждём ход от ' + playerName(current.attackerId) + '.';
             } else if (selectedPair !== null) {
                 status.innerHTML = 'Выберите карту, чтобы отбить <strong>' + cardText(current.table[selectedPair].attack) + '</strong>.';
             } else {
                 status.innerHTML = 'Вы отбиваетесь. Выберите карту или нажмите «Взять».';
             }
         } else if (current.attackerId === myId) {
-            status.innerHTML = current.table.length
-                ? 'Ваш ход: подкиньте карту или нажмите «Бито».'
-                : 'Ваш ход: выберите карту для атаки.';
+            if (!current.table.length) {
+                status.textContent = 'Ваш ход: выберите карту для атаки.';
+            } else if (current.actions && current.actions.pass) {
+                status.textContent = 'Все карты отбиты. Нажмите «Бито», чтобы завершить ход.';
+            } else {
+                status.textContent = 'Ваш ход: подкиньте карту того же достоинства.';
+            }
         } else {
             const attacker = playerName(current.attackerId);
-            status.innerHTML = 'Ходит <strong>' + escapeHtml(attacker) + '</strong>. Можно подкинуть карту того же достоинства.';
+            const canThrow = current.actions && current.actions.attack && current.actions.attack.length;
+            status.innerHTML = 'Ждём ход от <strong>' + escapeHtml(attacker) + '</strong>.'
+                + (canThrow ? ' Можно подкинуть карту.' : '');
         }
     }
 
