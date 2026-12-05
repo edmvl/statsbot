@@ -49,6 +49,8 @@ public class DurakRoom {
     public String loserId;
     /** Кто из атакующих уже сказал «бито» в текущем коне. */
     public final Set<String> passedAttackers = new LinkedHashSet<>();
+    /** Ходящий сказал «бито» — остальные атакующие могут подкидывать. */
+    public boolean othersMayAttack;
     /** Очки за партию уже начислены. */
     public boolean scored;
     /** В какие чаты уже отправляли приглашение (чтобы не спамить). */

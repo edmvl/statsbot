@@ -1,5 +1,6 @@
 package ru.zhendozzz.tgbot.messageStatBot.durak;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -18,6 +19,7 @@ import java.util.stream.Collectors;
  * <p>Сервер авторитетен: клиент присылает только намерение (атаковать/отбиться/
  * взять/бито), все карты, ходы и победитель считаются здесь.</p>
  */
+@Slf4j
 @Service
 public class DurakService {
 
@@ -106,6 +108,10 @@ public class DurakService {
             if (player.connected) {
                 player.connected = false;
                 addLog(room, player.name + " отключился");
+                if (isAttacker(room, player) && !room.table.isEmpty()) {
+                    // Ходящий пропал: не держим остальных запертыми до его возвращения.
+                    room.othersMayAttack = true;
+                }
                 if (allDefended(room) && allAttackersPassed(room)) {
                     endBout(room, false);
                 }
@@ -147,6 +153,7 @@ public class DurakService {
             player.out = true;
             player.hand.clear();
             room.passedAttackers.clear();
+            room.othersMayAttack = false;
             addLog(room, player.name + " вышел из игры");
             if (wasActive || !room.table.isEmpty()) {
                 for (DurakRoom.TablePair pair : room.table) {
@@ -183,13 +190,25 @@ public class DurakService {
         synchronized (room) {
             requirePlaying(room);
             DurakPlayer player = requirePlayer(room, userId);
+            DurakPlayer mainAttacker = room.attacker();
+            if (!isAttacker(room, player) && !room.othersMayAttack) {
+                throw new IllegalArgumentException("Сначала ходит " + mainAttacker.name);
+            }
+            if (room.passedAttackers.contains(player.id)) {
+                throw new IllegalArgumentException("Вы уже сказали «бито»");
+            }
             DurakCard card = handCard(player, cardId);
             if (!legalAttack(room, player).contains(card)) {
                 throw new IllegalArgumentException("Этой картой сейчас ходить нельзя");
             }
             player.hand.remove(card);
             room.table.add(new DurakRoom.TablePair(card));
-            room.passedAttackers.clear();
+            // Игрок, который только что сходил, уже не «бито». Когда подкидывает
+            // любой другой, ходящий снова получает право подкинуть.
+            room.passedAttackers.remove(player.id);
+            if (!isAttacker(room, player) && Objects.nonNull(mainAttacker)) {
+                room.passedAttackers.remove(mainAttacker.id);
+            }
             addLog(room, player.name + " ходит " + card.id());
         }
     }
@@ -215,8 +234,11 @@ public class DurakService {
             }
             player.hand.remove(card);
             pair.defense = card;
-            room.passedAttackers.clear();
             addLog(room, player.name + " отбился " + card.id());
+            if (allDefended(room) && allAttackersPassed(room)) {
+                // Подкидывать больше некому — кон можно закрывать, не дожидаясь «бито».
+                endBout(room, false);
+            }
         }
     }
 
@@ -250,6 +272,9 @@ public class DurakService {
             if (room.table.stream().anyMatch(pair -> Objects.isNull(pair.defense))) {
                 throw new IllegalArgumentException("Есть неотбитые карты");
             }
+            if (!isAttacker(room, player) && !room.othersMayAttack) {
+                throw new IllegalArgumentException("Сначала ходит " + room.attacker().name);
+            }
             if (room.passedAttackers.contains(player.id)) {
                 throw new IllegalArgumentException("Вы уже сказали «бито»");
             }
@@ -257,6 +282,10 @@ public class DurakService {
                 throw new IllegalArgumentException("Вам нечем подкидывать");
             }
             room.passedAttackers.add(player.id);
+            if (isAttacker(room, player)) {
+                // Ходящий сказал «бито» — теперь подкидывать могут все остальные.
+                room.othersMayAttack = true;
+            }
             addLog(room, player.name + ": бито");
             if (allAttackersPassed(room)) {
                 endBout(room, false);
@@ -390,6 +419,7 @@ public class DurakService {
             result.put("defenderId", Objects.isNull(room.defender()) ? null : room.defender().id);
             result.put("loserId", room.loserId);
             result.put("passed", new ArrayList<>(room.passedAttackers));
+            result.put("othersMayAttack", room.othersMayAttack);
             result.put("waitingForPass", requiredPassers(room).stream()
                     .filter(player -> !room.passedAttackers.contains(player.id))
                     .map(player -> player.name)
@@ -434,7 +464,7 @@ public class DurakService {
                 && room.table.stream().allMatch(pair -> Objects.nonNull(pair.defense));
     }
 
-    /** Кто ещё должен сказать «бито»: атакующие с картами, которыми можно подкинуть. */
+    /** Кто ещё должен сказать «бито»: атакующие, которым есть чем подкинуть. */
     private List<DurakPlayer> requiredPassers(DurakRoom room) {
         if (!allDefended(room)) {
             return List.of();
@@ -442,23 +472,31 @@ public class DurakService {
         return room.players.stream()
                 .filter(player -> !isDefender(room, player))
                 .filter(player -> !player.out && player.connected)
-                .filter(player -> !legalAttack(room, player).isEmpty())
+                .filter(player -> {
+                    if (isAttacker(room, player)) {
+                        // Ходящий всегда закрывает свой ход сам; после его «бито»
+                        // он снова в списке, только если ему есть чем подкинуть.
+                        return !room.othersMayAttack || !legalAttack(room, player).isEmpty();
+                    }
+                    return room.othersMayAttack && !legalAttack(room, player).isEmpty();
+                })
                 .collect(Collectors.toList());
     }
 
     private boolean allAttackersPassed(DurakRoom room) {
-        return requiredPassers(room).stream()
-                .allMatch(player -> room.passedAttackers.contains(player.id));
+        // requiredPassers уже не содержит тех, кто сказал «бито»: пусто — кон закрыт.
+        return requiredPassers(room).isEmpty();
     }
 
     private boolean canPass(DurakRoom room, DurakPlayer viewer) {
-        return Objects.nonNull(viewer)
-                && !isDefender(room, viewer)
-                && !viewer.out
-                && viewer.connected
-                && allDefended(room)
-                && !room.passedAttackers.contains(viewer.id)
-                && (isAttacker(room, viewer) || !legalAttack(room, viewer).isEmpty());
+        if (Objects.isNull(viewer) || viewer.out || !viewer.connected || isDefender(room, viewer)) {
+            return false;
+        }
+        if (!allDefended(room) || room.passedAttackers.contains(viewer.id)) {
+            return false;
+        }
+        return isAttacker(room, viewer)
+                || (room.othersMayAttack && !legalAttack(room, viewer).isEmpty());
     }
 
     // ------------------------------------------------------------------ правила
@@ -467,8 +505,16 @@ public class DurakService {
         if (room.status != DurakRoom.Status.PLAYING || player.out || isDefender(room, player)) {
             return List.of();
         }
+        if (room.passedAttackers.contains(player.id)) {
+            // Сказал «бито» — до следующей чужой карты в этом коне уже не ходит.
+            return List.of();
+        }
         if (room.table.isEmpty()) {
             return isAttacker(room, player) ? new ArrayList<>(player.hand) : List.of();
+        }
+        if (!isAttacker(room, player) && !room.othersMayAttack) {
+            // Пока ходящий не сказал «бито», остальные ждут своей очереди.
+            return List.of();
         }
         if (room.table.size() >= MAX_TABLE) {
             return List.of();
@@ -507,6 +553,8 @@ public class DurakService {
         room.loserId = null;
         room.finishedAt = 0;
         room.scored = false;
+        room.passedAttackers.clear();
+        room.othersMayAttack = false;
         for (DurakPlayer player : room.players) {
             player.hand.clear();
             player.out = false;
@@ -527,6 +575,7 @@ public class DurakService {
 
     private void endBout(DurakRoom room, boolean taken) {
         room.passedAttackers.clear();
+        room.othersMayAttack = false;
         DurakPlayer attacker = room.attacker();
         DurakPlayer defender = room.defender();
         if (taken) {
@@ -547,6 +596,14 @@ public class DurakService {
         room.table.clear();
 
         drawAll(room, room.attackerIndex, room.defenderIndex);
+        for (DurakPlayer player : room.players) {
+            if (player.hand.size() > HAND_SIZE && !(taken && player == defender)) {
+                // Диагностика на случай жалоб «раздало больше шести»: из колоды
+                // добор всегда до шести, больше бывает только после «Взять».
+                log.warn("durak: у игрока {} больше {} карт без взятки (комната {})",
+                        player.name, HAND_SIZE, room.id);
+            }
+        }
         markOut(room);
 
         List<DurakPlayer> alive = room.players.stream()

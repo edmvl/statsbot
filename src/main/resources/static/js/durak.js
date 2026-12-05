@@ -5,6 +5,8 @@
     const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
     const SUIT_SYMBOL = {S: '♠', H: '♥', D: '♦', C: '♣'};
     const SUIT_NAME = {S: 'пики', H: 'червы', D: 'бубны', C: 'трефы'};
+    const SUIT_ORDER = {S: 0, H: 1, C: 2, D: 3};
+    const RANK_VALUE = {J: 11, Q: 12, K: 13, A: 14};
 
     let ws = null;
     let myId = null;
@@ -18,6 +20,10 @@
     let previousTableCards = new Set();
     let currentRoomId = null;
     let inviteRoomId = null;
+
+    const DISPLAY_KEY = 'durak.display.v1';
+    const DISPLAY_DEFAULTS = {trumpRight: true, sortSuits: true, sortRanks: true};
+    const display = Object.assign({}, DISPLAY_DEFAULTS);
 
     function startParam() {
         try {
@@ -230,6 +236,10 @@
         $('waiting').hidden = room.status !== 'WAITING';
         $('tableWrap').hidden = room.status !== 'PLAYING';
         $('finished').hidden = room.status !== 'FINISHED';
+        $('displayControl').hidden = room.status !== 'PLAYING';
+        if (room.status !== 'PLAYING') {
+            $('displayPanel').hidden = true;
+        }
 
         if (room.status === 'WAITING') {
             renderWaiting();
@@ -439,7 +449,7 @@
     function renderHand() {
         const hand = $('myHand');
         hand.innerHTML = '';
-        const cards = (current.you && current.you.hand) || [];
+        const cards = sortedHand((current.you && current.you.hand) || []);
         cards.forEach(function (cardId) {
             const playable = isPlayable(cardId);
             const el = makeCard(cardId, {playable: playable, interactive: true});
@@ -505,20 +515,27 @@
                 return !!pair.defense;
             });
         const iPassed = passed.indexOf(myId) >= 0;
+        const othersMayAttack = !!current.othersMayAttack;
+        const attackerName = playerName(current.attackerId);
         passBtn.hidden = !(current.actions && current.actions.pass);
         takeBtn.hidden = !(current.actions && current.actions.take);
 
         if (current.defenderId === myId) {
             if (!current.table.length) {
-                status.textContent = 'Ждём ход от ' + playerName(current.attackerId) + '.';
+                status.textContent = 'Ждём ход от ' + attackerName + '.';
             } else if (selectedPair !== null) {
                 status.innerHTML = 'Выберите карту, чтобы отбить <strong>' + cardText(current.table[selectedPair].attack) + '</strong>.';
+            } else if (allDefended && !othersMayAttack) {
+                status.textContent = 'Все карты отбиты. Ждём, пока ' + attackerName + ' скажет «Бито».';
             } else if (allDefended) {
                 status.textContent = 'Все карты отбиты. Ждём «Бито» от атакующих.';
             } else {
                 status.innerHTML = 'Вы отбиваетесь. Выберите карту или нажмите «Взять».';
             }
-        } else if (current.attackerId === myId) {
+            return;
+        }
+
+        if (current.attackerId === myId) {
             if (!current.table.length) {
                 status.textContent = 'Ваш ход: выберите карту для атаки.';
             } else if (current.actions && current.actions.pass) {
@@ -530,23 +547,30 @@
             } else if (allDefended) {
                 status.textContent = 'Все карты отбиты. Ждём «Бито»: ' + (waiting.length ? waiting.join(', ') : 'остальных') + '.';
             } else {
-                status.textContent = 'Ваш ход: подкиньте карту того же достоинства.';
-            }
-        } else {
-            const attacker = playerName(current.attackerId);
-            if (current.actions && current.actions.pass) {
-                status.textContent = current.actions.attack && current.actions.attack.length
-                    ? 'Все карты отбиты. Подкиньте карту или нажмите «Бито».'
-                    : 'Все карты отбиты. Нажмите «Бито».';
-            } else if (iPassed) {
-                status.textContent = 'Вы сказали «Бито». Ждём: ' + (waiting.length ? waiting.join(', ') : 'остальных') + '.';
-            } else if (allDefended) {
-                status.textContent = 'Все карты отбиты. Ждём «Бито»: ' + (waiting.length ? waiting.join(', ') : 'остальных') + '.';
-            } else {
                 const canThrow = current.actions && current.actions.attack && current.actions.attack.length;
-                status.innerHTML = 'Ждём ход от <strong>' + escapeHtml(attacker) + '</strong>.'
-                    + (canThrow ? ' Можно подкинуть карту.' : '');
+                status.textContent = canThrow
+                    ? 'Ваш ход: подкиньте карту того же достоинства.'
+                    : 'Ждём, пока защищающийся отобьётся.';
             }
+            return;
+        }
+
+        if (!othersMayAttack) {
+            status.textContent = 'Ждём, пока ' + attackerName + ' сходит или скажет «Бито».';
+            return;
+        }
+        if (current.actions && current.actions.pass) {
+            status.textContent = current.actions.attack && current.actions.attack.length
+                ? 'Все карты отбиты. Подкиньте карту или нажмите «Бито».'
+                : 'Все карты отбиты. Нажмите «Бито».';
+        } else if (iPassed) {
+            status.textContent = 'Вы сказали «Бито». Ждём: ' + (waiting.length ? waiting.join(', ') : 'остальных') + '.';
+        } else if (allDefended) {
+            status.textContent = 'Все карты отбиты. Ждём «Бито»: ' + (waiting.length ? waiting.join(', ') : 'остальных') + '.';
+        } else {
+            const canThrow = current.actions && current.actions.attack && current.actions.attack.length;
+            status.innerHTML = 'Ждём ход от <strong>' + escapeHtml(attackerName) + '</strong>.'
+                + (canThrow ? ' Можно подкинуть карту.' : '');
         }
     }
 
@@ -617,6 +641,8 @@
         $('waiting').hidden = true;
         $('tableWrap').hidden = true;
         $('finished').hidden = true;
+        $('displayControl').hidden = true;
+        $('displayPanel').hidden = true;
     }
 
     function leaveRoom() {
@@ -700,6 +726,96 @@
     function cardText(id) {
         const info = cardInfo(id);
         return info.rank + (SUIT_SYMBOL[info.suit] || info.suit);
+    }
+
+    // ------------------------------------------------------------ отображение
+
+    function loadDisplay() {
+        try {
+            const raw = localStorage.getItem(DISPLAY_KEY);
+            if (!raw) {
+                return;
+            }
+            const saved = JSON.parse(raw);
+            ['trumpRight', 'sortSuits', 'sortRanks'].forEach(function (key) {
+                if (typeof saved[key] === 'boolean') {
+                    display[key] = saved[key];
+                }
+            });
+        } catch (e) {
+            // localStorage может быть недоступен в WebView — остаются настройки по умолчанию
+        }
+    }
+
+    function saveDisplay() {
+        try {
+            localStorage.setItem(DISPLAY_KEY, JSON.stringify(display));
+        } catch (e) {
+            // настройки не критичны для игры
+        }
+    }
+
+    function syncDisplayInputs() {
+        const inputs = {
+            optTrumpRight: 'trumpRight',
+            optSortSuits: 'sortSuits',
+            optSortRanks: 'sortRanks'
+        };
+        Object.keys(inputs).forEach(function (id) {
+            const el = $(id);
+            if (el) {
+                el.checked = display[inputs[id]];
+            }
+        });
+    }
+
+    function displaySuitValue(suit, trump) {
+        if (display.trumpRight && trump && suit === trump) {
+            return 99;
+        }
+        const value = SUIT_ORDER[suit];
+        return typeof value === 'number' ? value : 9;
+    }
+
+    function sortedHand(cards) {
+        const list = cards.slice();
+        if (!display.trumpRight && !display.sortSuits && !display.sortRanks) {
+            return list;
+        }
+        const trump = current ? current.trumpSuit : null;
+        list.sort(function (a, b) {
+            const ca = cardInfo(a);
+            const cb = cardInfo(b);
+            const ta = !!trump && ca.suit === trump;
+            const tb = !!trump && cb.suit === trump;
+            if (display.trumpRight && ta !== tb) {
+                return ta ? 1 : -1;
+            }
+            if (display.sortSuits) {
+                const sa = displaySuitValue(ca.suit, trump);
+                const sb = displaySuitValue(cb.suit, trump);
+                if (sa !== sb) {
+                    return sa - sb;
+                }
+            }
+            if (display.sortRanks) {
+                const ra = RANK_VALUE[ca.rank] || Number(ca.rank);
+                const rb = RANK_VALUE[cb.rank] || Number(cb.rank);
+                if (ra !== rb) {
+                    return ra - rb;
+                }
+            }
+            return 0;
+        });
+        return list;
+    }
+
+    function changeDisplay(key, checked) {
+        display[key] = checked;
+        saveDisplay();
+        if (current && current.room && current.room.status === 'PLAYING') {
+            renderHand();
+        }
     }
 
     function makeCard(id, options) {
@@ -806,6 +922,35 @@
     });
 
     $('newGameBtn').addEventListener('click', leaveRoom);
+
+    $('displayBtn').addEventListener('click', function (event) {
+        event.stopPropagation();
+        const panel = $('displayPanel');
+        panel.hidden = !panel.hidden;
+    });
+
+    $('displayPanel').addEventListener('click', function (event) {
+        event.stopPropagation();
+    });
+
+    document.addEventListener('click', function () {
+        $('displayPanel').hidden = true;
+    });
+
+    $('optTrumpRight').addEventListener('change', function (event) {
+        changeDisplay('trumpRight', event.target.checked);
+    });
+
+    $('optSortSuits').addEventListener('change', function (event) {
+        changeDisplay('sortSuits', event.target.checked);
+    });
+
+    $('optSortRanks').addEventListener('change', function (event) {
+        changeDisplay('sortRanks', event.target.checked);
+    });
+
+    loadDisplay();
+    syncDisplayInputs();
 
     autoJoin = startParam();
     connect();

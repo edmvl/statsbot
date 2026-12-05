@@ -101,19 +101,142 @@ class DurakServiceTest {
     }
 
     @Test
-    void otherPlayerCanThrowInMatchingRank() {
+    void otherPlayerCanThrowInOnlyAfterMainSaysBito() {
         DurakRoom room = threePlayers();
-        prepare(room, "H",
+        prepare(room, "S",
                 List.of(card("H", 6), card("C", 9)),
                 List.of(card("H", 8), card("D", 9)),
                 List.of(card("S", 6)));
         service.attack(room.id, "u1", "6H");
+
+        assertThat(service.legalAttack(room, room.player("u3"))).isEmpty();
+        assertThatThrownBy(() -> service.attack(room.id, "u3", "6S"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Сначала ходит");
+
+        service.defend(room.id, "u2", 0, "8H");
+        service.pass(room.id, "u1");
 
         assertThat(service.legalAttack(room, room.player("u3")))
                 .extracting(DurakCard::id).containsExactly("6S");
         service.attack(room.id, "u3", "6S");
 
         assertThat(room.table).hasSize(2);
+    }
+
+    @Test
+    void mainAttackerCannotThrowAfterBitoBeforeOthersAct() {
+        DurakRoom room = threePlayers();
+        prepare(room, "S",
+                List.of(card("H", 6), card("C", 6)),
+                List.of(card("H", 8)),
+                List.of(card("S", 6)));
+        service.attack(room.id, "u1", "6H");
+        service.defend(room.id, "u2", 0, "8H");
+        service.pass(room.id, "u1");
+
+        assertThat(service.legalAttack(room, room.player("u1"))).isEmpty();
+        assertThatThrownBy(() -> service.attack(room.id, "u1", "6C"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("бито");
+
+        service.attack(room.id, "u3", "6S");
+
+        assertThat(service.legalAttack(room, room.player("u1")))
+                .extracting(DurakCard::id).containsExactly("6C");
+    }
+
+    @Test
+    void mainAttackerCanThrowAgainAfterOthersThrow() {
+        DurakRoom room = threePlayers();
+        prepare(room, "H",
+                List.of(card("H", 6), card("C", 6)),
+                List.of(card("H", 8), card("S", 7)),
+                List.of(card("S", 6)));
+        service.attack(room.id, "u1", "6H");
+        service.defend(room.id, "u2", 0, "8H");
+        service.pass(room.id, "u1");
+
+        assertThat(room.passedAttackers).contains("u1");
+
+        service.attack(room.id, "u3", "6S");
+
+        assertThat(room.passedAttackers).doesNotContain("u1");
+        assertThat(service.legalAttack(room, room.player("u1")))
+                .extracting(DurakCard::id).containsExactly("6C");
+
+        service.defend(room.id, "u2", 1, "7S");
+        service.attack(room.id, "u1", "6C");
+
+        assertThat(room.table).hasSize(3);
+    }
+
+    @Test
+    void passedOtherAttackersStayPassedWhenMainThrowsAgain() {
+        DurakRoom room = room(4);
+        prepare(room, "S",
+                List.of(card("H", 6), card("H", 7)),
+                List.of(card("H", 8), card("D", 7)),
+                List.of(card("S", 6)));
+        room.players.get(3).hand.add(card("D", 6));
+
+        service.attack(room.id, "u1", "6H");
+        service.defend(room.id, "u2", 0, "8H");
+        service.pass(room.id, "u1");
+        service.pass(room.id, "u3");
+        service.attack(room.id, "u4", "6D");
+        service.defend(room.id, "u2", 1, "7D");
+
+        assertThat(room.passedAttackers).contains("u3");
+        assertThat(room.passedAttackers).doesNotContain("u1");
+        assertThat(service.legalAttack(room, room.player("u1")))
+                .extracting(DurakCard::id).containsExactly("7H");
+
+        service.attack(room.id, "u1", "7H");
+
+        assertThat(room.table).hasSize(3);
+        assertThat(room.passedAttackers).contains("u3");
+    }
+
+    @Test
+    void drawBringsHandsUpToSixButNeverOver() {
+        DurakRoom room = threePlayers();
+        prepare(room, "S",
+                List.of(card("H", 6), card("C", 9)),
+                List.of(card("H", 8), card("D", 9)),
+                List.of(card("H", 6)));
+        room.deck.addAll(List.of(
+                card("D", 6), card("D", 7), card("D", 8), card("D", 10),
+                card("C", 6), card("C", 7), card("C", 8), card("C", 10),
+                card("S", 9), card("S", 10)));
+        service.attack(room.id, "u1", "6H");
+        service.defend(room.id, "u2", 0, "8H");
+        service.pass(room.id, "u1");
+        service.pass(room.id, "u3");
+
+        assertThat(room.deck).isEmpty();
+        assertThat(room.players).allSatisfy(player ->
+                assertThat(player.hand.size()).isLessThanOrEqualTo(6));
+        assertThat(room.players.get(0).hand).hasSize(6);
+    }
+
+    @Test
+    void onlyDefenderWhoTookCardsCanHaveMoreThanSix() {
+        DurakRoom room = room(2);
+        prepare(room, "H",
+                List.of(card("H", 6)),
+                List.of(card("H", 8), card("D", 7), card("C", 7),
+                        card("S", 7), card("D", 8), card("C", 8)));
+        room.deck.addAll(List.of(
+                card("S", 9), card("S", 10), card("S", 11),
+                card("D", 9), card("D", 10), card("D", 11)));
+        service.attack(room.id, "u1", "6H");
+        service.take(room.id, "u2");
+
+        // Защищающийся забрал карты со стола — у него их больше шести,
+        // но из колоды ему ничего не добрали.
+        assertThat(room.players.get(1).hand).hasSize(7);
+        assertThat(room.players.get(0).hand).hasSize(6);
     }
 
     @Test
