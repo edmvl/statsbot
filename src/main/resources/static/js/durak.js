@@ -517,6 +517,10 @@
         const iPassed = passed.indexOf(myId) >= 0;
         const othersMayAttack = !!current.othersMayAttack;
         const attackerName = playerName(current.attackerId);
+        const myHand = (current.you && current.you.hand) || [];
+        const hasUncovered = current.table.some(function (pair) {
+            return !pair.defense;
+        });
         passBtn.hidden = !(current.actions && current.actions.pass);
         takeBtn.hidden = !(current.actions && current.actions.take);
 
@@ -525,6 +529,8 @@
                 status.textContent = 'Ждём ход от ' + attackerName + '.';
             } else if (selectedPair !== null) {
                 status.innerHTML = 'Выберите карту, чтобы отбить <strong>' + cardText(current.table[selectedPair].attack) + '</strong>.';
+            } else if (!myHand.length && hasUncovered) {
+                status.textContent = 'Крыть нечем — заберите карты.';
             } else if (allDefended && !othersMayAttack) {
                 status.textContent = 'Все карты отбиты. Ждём, пока ' + attackerName + ' скажет «Бито».';
             } else if (allDefended) {

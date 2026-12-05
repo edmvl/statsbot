@@ -542,6 +542,21 @@ public class DurakService implements InitializingBean {
                 && room.table.stream().allMatch(pair -> Objects.nonNull(pair.defense));
     }
 
+    /**
+     * Подкидывать можно, только если у защищающегося хватит карт закрыть все
+     * незакрытые атаки: одна карта защищающегося — максимум одна незакрытая пара.
+     */
+    private boolean canThrowIn(DurakRoom room) {
+        DurakPlayer defender = room.defender();
+        if (Objects.isNull(defender)) {
+            return false;
+        }
+        long uncovered = room.table.stream()
+                .filter(pair -> Objects.isNull(pair.defense))
+                .count();
+        return uncovered < defender.hand.size();
+    }
+
     /** Кто ещё должен сказать «бито»: атакующие, которым есть чем подкинуть. */
     private List<DurakPlayer> requiredPassers(DurakRoom room) {
         if (!allDefended(room)) {
@@ -595,6 +610,10 @@ public class DurakService implements InitializingBean {
             return List.of();
         }
         if (room.table.size() >= MAX_TABLE) {
+            return List.of();
+        }
+        if (!canThrowIn(room)) {
+            // У защищающегося не хватит карт закрыть ещё одну атаку.
             return List.of();
         }
         List<Integer> ranks = new ArrayList<>();

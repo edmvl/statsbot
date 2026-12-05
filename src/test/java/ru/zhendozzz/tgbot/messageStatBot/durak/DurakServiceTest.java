@@ -129,7 +129,7 @@ class DurakServiceTest {
         DurakRoom room = threePlayers();
         prepare(room, "S",
                 List.of(card("H", 6), card("C", 6)),
-                List.of(card("H", 8)),
+                List.of(card("H", 8), card("S", 9), card("D", 9)),
                 List.of(card("S", 6)));
         service.attack(room.id, "u1", "6H");
         service.defend(room.id, "u2", 0, "8H");
@@ -151,7 +151,7 @@ class DurakServiceTest {
         DurakRoom room = threePlayers();
         prepare(room, "H",
                 List.of(card("H", 6), card("C", 6)),
-                List.of(card("H", 8), card("S", 7)),
+                List.of(card("H", 8), card("S", 7), card("D", 9)),
                 List.of(card("S", 6)));
         service.attack(room.id, "u1", "6H");
         service.defend(room.id, "u2", 0, "8H");
@@ -176,7 +176,7 @@ class DurakServiceTest {
         DurakRoom room = room(4);
         prepare(room, "S",
                 List.of(card("H", 6), card("H", 7)),
-                List.of(card("H", 8), card("D", 7)),
+                List.of(card("H", 8), card("D", 7), card("C", 9)),
                 List.of(card("S", 6)));
         room.players.get(3).hand.add(card("D", 6));
 
@@ -196,6 +196,38 @@ class DurakServiceTest {
 
         assertThat(room.table).hasSize(3);
         assertThat(room.passedAttackers).contains("u3");
+    }
+
+    @Test
+    void cannotThrowInWhenDefenderHasNoCards() {
+        DurakRoom room = room(2);
+        prepare(room, "H",
+                List.of(card("H", 6), card("C", 6)),
+                List.of());
+        service.attack(room.id, "u1", "6H");
+
+        assertThat(service.legalAttack(room, room.player("u1"))).isEmpty();
+        assertThatThrownBy(() -> service.attack(room.id, "u1", "6C"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("ходить нельзя");
+    }
+
+    @Test
+    void throwInLimitedByUncoveredCardsInDefenderHand() {
+        DurakRoom room = room(2);
+        prepare(room, "H",
+                List.of(card("H", 6), card("C", 6)),
+                List.of(card("H", 8), card("S", 9)));
+        service.attack(room.id, "u1", "6H");
+        service.defend(room.id, "u2", 0, "8H");
+
+        // У защищающегося осталась одна карта — можно подкинуть ещё одну.
+        assertThat(service.legalAttack(room, room.player("u1")))
+                .extracting(DurakCard::id).containsExactly("6C");
+        service.attack(room.id, "u1", "6C");
+
+        // Теперь незакрытых атак столько же, сколько карт в руке, — больше нельзя.
+        assertThat(service.legalAttack(room, room.player("u1"))).isEmpty();
     }
 
     @Test
@@ -290,7 +322,7 @@ class DurakServiceTest {
         DurakRoom room = threePlayers();
         prepare(room, "S",
                 List.of(card("H", 6)),
-                List.of(card("H", 8)),
+                List.of(card("H", 8), card("S", 9)),
                 List.of(card("H", 6)));
 
         service.attack(room.id, "u1", "6H");
