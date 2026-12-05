@@ -1282,27 +1282,6 @@ body {
     padding-right: 46px;
 }
 
-.fullscreen-btn {
-    position: absolute;
-    right: 0;
-    top: 0;
-    width: 38px;
-    height: 38px;
-    padding: 0;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--soft);
-    color: var(--text);
-    font-family: inherit;
-    font-size: 21px;
-    line-height: 1;
-    cursor: pointer;
-}
-
-.fullscreen-btn:active {
-    transform: scale(0.96);
-}
-
 .table-pair {
     position: relative;
     display: block;
@@ -1457,22 +1436,9 @@ body {
         left: 16px;
         top: 22px;
     }
-
-    .fullscreen-btn {
-        width: 34px;
-        height: 34px;
-        font-size: 19px;
-    }
 }
 
 /* ------------------- v4: только стол, статичный экран, колода под 90° ------------------- */
-
-.fullscreen-btn {
-    position: fixed;
-    right: 10px;
-    top: calc(var(--game-safe-top, 8px) + 4px);
-    z-index: 20;
-}
 
 body.in-game {
     max-width: none;
@@ -1677,10 +1643,6 @@ body.in-game .table-cards {
         left: 59px;
         top: 48px;
     }
-
-    .fullscreen-btn {
-        right: 8px;
-    }
 }
 
 /* Чуть крупнее карты на телефоне, чтобы рисунок и ранги читались. */
@@ -1851,10 +1813,16 @@ body.in-game .table-cards {
 
 /* ------------------- v6: настройки отображения руки ------------------- */
 
+/* Шестерёнка живёт в нижнем ряду действий: так она не попадает под шапку
+   Telegram и системные кнопки Mini App. */
+.actions {
+    position: relative;
+}
+
 .display-control {
-    position: fixed;
-    right: 54px;
-    top: calc(var(--game-safe-top, 8px) + 4px);
+    position: relative;
+    margin-left: auto;
+    align-self: center;
     z-index: 21;
 }
 
@@ -1879,7 +1847,7 @@ body.in-game .table-cards {
 .display-panel {
     position: absolute;
     right: 0;
-    top: calc(100% + 6px);
+    bottom: calc(100% + 6px);
     width: 228px;
     padding: 10px 12px;
     display: flex;
@@ -1914,11 +1882,12 @@ body.in-game .table-cards {
     accent-color: var(--accent);
 }
 
-@media (max-width: 430px) {
-    .display-control {
-        right: 50px;
-    }
+/* Свою кнопку «Назад» в игре не показываем: остаётся только системная. */
+body.in-game #app-back-btn {
+    display: none !important;
+}
 
+@media (max-width: 430px) {
     .display-btn {
         width: 34px;
         height: 34px;

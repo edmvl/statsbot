@@ -62,7 +62,7 @@ public class DurakRoom {
     public String resultChatId;
     public boolean resultNotified;
     public final List<String> log = new ArrayList<>();
-    public final long createdAt = System.currentTimeMillis();
+    public long createdAt = System.currentTimeMillis();
     public long finishedAt;
 
     public DurakRoom(String id, String name, String creatorId, int maxPlayers) {

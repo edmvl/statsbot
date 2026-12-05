@@ -991,27 +991,15 @@
         if (typeof tg.requestFullscreen !== 'function') {
             return;
         }
-        const button = $('fullscreenBtn');
-        button.hidden = false;
-        button.addEventListener('click', function () {
-            try {
-                if (tg.isFullscreen) {
-                    tg.exitFullscreen();
-                } else {
-                    tg.requestFullscreen();
-                }
-            } catch (e) {
-                toast('Полноэкранный режим недоступен в этой версии Telegram');
-            }
-        });
-        // Пытаемся сразу развернуть игру; если клиент требует жест — останется кнопка.
+        // Свою кнопку полноэкранного режима не показываем — она дублирует
+        // системные кнопки Telegram и мешает столу.
         setTimeout(function () {
             try {
                 if (!tg.isFullscreen) {
                     tg.requestFullscreen();
                 }
             } catch (e) {
-                // останется кнопка
+                // останется системная шапка Telegram
             }
         }, 350);
     }

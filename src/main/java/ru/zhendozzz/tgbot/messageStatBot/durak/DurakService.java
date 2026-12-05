@@ -1,6 +1,8 @@
 package ru.zhendozzz.tgbot.messageStatBot.durak;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.InitializingBean;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -14,14 +16,15 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 /**
- * Дурак онлайн: комнаты и правила живут в памяти, как в настольной игре.
+ * Дурак онлайн: комнаты и правила живут в памяти, как в настольной игре,
+ * а состояние столов сохраняется в PostgreSQL и восстанавливается при старте.
  *
  * <p>Сервер авторитетен: клиент присылает только намерение (атаковать/отбиться/
  * взять/бито), все карты, ходы и победитель считаются здесь.</p>
  */
 @Slf4j
 @Service
-public class DurakService {
+public class DurakService implements InitializingBean {
 
     public static final int MIN_PLAYERS = 2;
     public static final int MAX_PLAYERS = 5;
@@ -32,6 +35,67 @@ public class DurakService {
 
     private final Map<String, DurakRoom> rooms = new ConcurrentHashMap<>();
     private final Random random = new Random();
+
+    @Autowired(required = false)
+    private DurakRoomStore store;
+
+    @Override
+    public void afterPropertiesSet() {
+        restoreRooms();
+    }
+
+    private void restoreRooms() {
+        if (Objects.isNull(store)) {
+            return;
+        }
+        try {
+            List<DurakRoom> restored = store.loadAll();
+            for (DurakRoom room : restored) {
+                synchronized (room) {
+                    if (room.status == DurakRoom.Status.FINISHED
+                            || (room.status == DurakRoom.Status.WAITING && room.players.isEmpty())) {
+                        deletePersisted(room.id);
+                        continue;
+                    }
+                    // WebSocket-соединения после рестарта потеряны: до переподключения
+                    // игроки считаются офлайн, иначе стол может «зависнуть» в ожидании.
+                    for (DurakPlayer player : room.players) {
+                        player.connected = false;
+                    }
+                    rooms.put(room.id, room);
+                }
+            }
+            log.info("durak: восстановлено столов: {}", rooms.size());
+        } catch (Exception e) {
+            log.warn("durak: не удалось восстановить столы: {}", e.getMessage());
+        }
+    }
+
+    private void persist(DurakRoom room) {
+        if (Objects.isNull(store)) {
+            return;
+        }
+        try {
+            if (room.status == DurakRoom.Status.FINISHED) {
+                store.delete(room.id);
+            } else {
+                store.save(room);
+            }
+        } catch (Exception e) {
+            log.warn("durak: не удалось сохранить стол {}: {}", room.id, e.getMessage());
+        }
+    }
+
+    private void deletePersisted(String roomId) {
+        if (Objects.isNull(store)) {
+            return;
+        }
+        try {
+            store.delete(roomId);
+        } catch (Exception e) {
+            log.warn("durak: не удалось удалить стол {}: {}", roomId, e.getMessage());
+        }
+    }
 
     // ------------------------------------------------------------------ комнаты
 
@@ -47,6 +111,7 @@ public class DurakService {
         room.players.add(new DurakPlayer(userId, normalizeName(userName)));
         addLog(room, "Комната создана: " + room.players.get(0).name);
         rooms.put(id, room);
+        persist(room);
         return room;
     }
 
@@ -59,6 +124,7 @@ public class DurakService {
             DurakPlayer existing = room.player(userId);
             if (Objects.nonNull(existing)) {
                 existing.connected = true;
+                persist(room);
                 return room;
             }
             if (room.status != DurakRoom.Status.WAITING) {
@@ -70,6 +136,7 @@ public class DurakService {
             DurakPlayer player = new DurakPlayer(userId, normalizeName(userName));
             room.players.add(player);
             addLog(room, player.name + " присоединился");
+            persist(room);
             return room;
         }
     }
@@ -87,6 +154,7 @@ public class DurakService {
                 throw new IllegalArgumentException("Нужно хотя бы два игрока");
             }
             deal(room);
+            persist(room);
         }
     }
 
@@ -116,6 +184,7 @@ public class DurakService {
                     endBout(room, false);
                 }
             }
+            persist(room);
         }
     }
 
@@ -134,16 +203,19 @@ public class DurakService {
                 addLog(room, player.name + " покинул комнату");
                 if (room.players.isEmpty()) {
                     rooms.remove(roomId);
+                    deletePersisted(roomId);
                     return;
                 }
                 if (room.creatorId.equals(userId)) {
                     room.creatorId = room.players.get(0).id;
                     addLog(room, "Новый создатель: " + room.players.get(0).name);
                 }
+                persist(room);
                 return;
             }
             if (room.status == DurakRoom.Status.FINISHED) {
                 player.connected = false;
+                persist(room);
                 return;
             }
             int index = room.players.indexOf(player);
@@ -169,6 +241,7 @@ public class DurakService {
                     .collect(Collectors.toList());
             if (alive.size() <= 1) {
                 finish(room, alive.isEmpty() ? null : alive.get(0));
+                persist(room);
                 return;
             }
             if (wasActive) {
@@ -180,6 +253,7 @@ public class DurakService {
                 room.defenderIndex = nextActive(room, nextAttacker);
                 addLog(room, "Ход: " + room.attacker().name);
             }
+            persist(room);
         }
     }
 
@@ -210,6 +284,7 @@ public class DurakService {
                 room.passedAttackers.remove(mainAttacker.id);
             }
             addLog(room, player.name + " ходит " + card.id());
+            persist(room);
         }
     }
 
@@ -239,6 +314,7 @@ public class DurakService {
                 // Подкидывать больше некому — кон можно закрывать, не дожидаясь «бито».
                 endBout(room, false);
             }
+            persist(room);
         }
     }
 
@@ -255,6 +331,7 @@ public class DurakService {
             }
             addLog(room, player.name + " забирает карты");
             endBout(room, true);
+            persist(room);
         }
     }
 
@@ -292,6 +369,7 @@ public class DurakService {
             } else {
                 addLog(room, "Ждём «бито» от остальных");
             }
+            persist(room);
         }
     }
 
@@ -794,16 +872,21 @@ public class DurakService {
     /** Убирает давно законченные и пустые комнаты, чтобы память не росла бесконечно. */
     private void cleanup() {
         long now = System.currentTimeMillis();
+        List<String> removed = new ArrayList<>();
         rooms.entrySet().removeIf(entry -> {
             DurakRoom room = entry.getValue();
+            boolean remove = false;
             if (room.status == DurakRoom.Status.FINISHED) {
-                return room.finishedAt > 0 && now - room.finishedAt > 30 * 60_000L;
-            }
-            if (room.status == DurakRoom.Status.WAITING) {
-                return room.players.stream().noneMatch(player -> player.connected)
+                remove = room.finishedAt > 0 && now - room.finishedAt > 30 * 60_000L;
+            } else if (room.status == DurakRoom.Status.WAITING) {
+                remove = room.players.stream().noneMatch(player -> player.connected)
                         && now - room.createdAt > 10 * 60_000L;
             }
-            return false;
+            if (remove) {
+                removed.add(entry.getKey());
+            }
+            return remove;
         });
+        removed.forEach(this::deletePersisted);
     }
 }

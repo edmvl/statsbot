@@ -45,6 +45,24 @@ public record DurakCard(String suit, int rank) {
         }
     }
 
+    /** Разбирает id вида {@code 6H}, {@code 10S}, {@code AD}. */
+    public static DurakCard parse(String id) {
+        if (id == null || id.length() < 2) {
+            throw new IllegalArgumentException("Некорректная карта: " + id);
+        }
+        String suit = id.substring(id.length() - 1);
+        String rank = id.substring(0, id.length() - 1);
+        int value;
+        switch (rank) {
+            case "J": value = 11; break;
+            case "Q": value = 12; break;
+            case "K": value = 13; break;
+            case "A": value = 14; break;
+            default: value = Integer.parseInt(rank);
+        }
+        return new DurakCard(suit, value);
+    }
+
     @Override
     public String toString() {
         return id();
