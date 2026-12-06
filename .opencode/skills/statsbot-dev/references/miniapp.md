@@ -45,6 +45,7 @@
 | `/app` | `index.html` | всем (меню, админ-блок раскрывается JS) |
 | `/app/chats` | `chats.html` | админ чата / супер |
 | `/app/chat/{chatId}` | `chat.html` | админ чата / супер |
+| `log.filetype/file/file_name` | `V32__log_file_name.sql` | тип, file_id и имя вложения; история показывает иконку/тип/имя |
 | `/app/chat-settings/{chatId}` | `chat-settings.html` | админ чата / супер |
 | `POST /app/chat-settings/{chatId}/leave` | — | **только супер-админ**: комментарий в чат, затем `LeaveChat` |
 | `/app/chat-admins/{chatId}` | `chat-admins.html` | админ чата / супер |

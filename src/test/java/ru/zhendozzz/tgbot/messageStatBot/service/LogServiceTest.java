@@ -2,11 +2,13 @@ package ru.zhendozzz.tgbot.messageStatBot.service;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import ru.zhendozzz.tgbot.messageStatBot.dto.FileDto;
 import ru.zhendozzz.tgbot.messageStatBot.dto.MessageDTO;
 import ru.zhendozzz.tgbot.messageStatBot.entity.Log;
 import ru.zhendozzz.tgbot.messageStatBot.entity.LogEdit;
 import ru.zhendozzz.tgbot.messageStatBot.repo.LogEditRepo;
 import ru.zhendozzz.tgbot.messageStatBot.repo.LogRepo;
+import ru.zhendozzz.tgbot.messageStatBot.util.enums.FileTypes;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -44,6 +46,28 @@ class LogServiceTest {
         assertThat(saved.getEditedAt()).isNull();
         assertThat(saved.getTripParsed()).isTrue();
         verify(logEditRepo, never()).save(any(LogEdit.class));
+    }
+
+    @Test
+    void savesFileMetadataInSeparateFields() {
+        MessageDTO dto = MessageDTO.builder()
+                .chatId(-100L)
+                .chatName("Чат")
+                .messageId(15)
+                .userId(1L)
+                .dateTime(SENT_AT)
+                .userText("")
+                .file(new FileDto(FileTypes.DOCUMENT, "file-id", "договор.pdf"))
+                .build();
+
+        service.save(dto);
+
+        ArgumentCaptor<Log> captor = ArgumentCaptor.forClass(Log.class);
+        verify(logRepo).save(captor.capture());
+        Log saved = captor.getValue();
+        assertThat(saved.getFileType()).isEqualTo("document");
+        assertThat(saved.getFile()).isEqualTo("file-id");
+        assertThat(saved.getFileName()).isEqualTo("договор.pdf");
     }
 
     @Test

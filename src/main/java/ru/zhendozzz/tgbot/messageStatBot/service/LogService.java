@@ -213,10 +213,12 @@ public class LogService implements NeedProcessMessage {
         log.setText(messageDTO.getUserText());
         log.setFileType(null);
         log.setFile(null);
+        log.setFileName(null);
         FileDto file = messageDTO.getFile();
         if (Objects.nonNull(file)) {
             log.setFileType(file.getFileType().getFileType());
             log.setFile(file.getFileId());
+            log.setFileName(file.getFileName());
         }
         applyTripRecognition(log, messageDTO);
         log.setTripParsed(true);

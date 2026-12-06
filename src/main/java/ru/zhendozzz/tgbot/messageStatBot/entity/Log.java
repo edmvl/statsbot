@@ -41,6 +41,10 @@ public class Log {
     @Column(name = "file")
     String file;
 
+    /** Имя отправленного файла (для документов, аудио, видео и т.п.). */
+    @Column(name = "file_name")
+    String fileName;
+
     @Column(name = "logger_type")
     String loggerType;
 

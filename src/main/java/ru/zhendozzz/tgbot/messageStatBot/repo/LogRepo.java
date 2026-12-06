@@ -94,7 +94,7 @@ public interface LogRepo extends JpaRepository<Log, Long> {
      */
     @Query(value = "select l.id as id, l.date_time as dateTime, l.user_id as userId, l.text as text, "
             + "l.message_id as messageId, l.edited_at as editedAt, l.deleted as deleted, "
-            + "l.logger_type as loggerType, "
+            + "l.logger_type as loggerType, l.filetype as fileType, l.file as file, l.file_name as fileName, "
             + "u.first_name as firstName, u.last_name as lastName, u.user_name as userName, "
             + "u.avatar_path as avatarPath "
             + "from log l left join users u on u.id = l.user_id "

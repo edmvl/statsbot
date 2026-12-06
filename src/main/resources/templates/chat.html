@@ -159,6 +159,28 @@
             color: var(--muted);
         }
 
+        .msg-file {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            max-width: 100%;
+            margin: 2px 0 6px;
+            padding: 6px 9px;
+            border: 1px solid var(--line-soft);
+            border-radius: 8px;
+            background: var(--soft);
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .msg-file-name {
+            color: var(--text);
+            font-weight: 500;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
         .ban-form {
             margin: 0;
             display: inline-flex;
@@ -335,7 +357,13 @@
                     <button type="submit" class="ban-btn" title="Заблокировать в чате">🚫</button>
                 </form>
             </div>
-            <div class="msg-text" th:text="${m.text}"></div>
+            <div class="msg-file" th:if="${m.fileType != null}">
+                <span th:text="${m.fileIcon}">📎</span>
+                <span th:text="${m.fileTypeLabel}">Файл</span>
+                <span class="msg-file-name" th:if="${!#strings.isEmpty(m.fileName)}"
+                      th:text="${m.fileName}">имя файла</span>
+            </div>
+            <div class="msg-text" th:if="${!#strings.isEmpty(m.text)}" th:text="${m.text}"></div>
 
             <div class="msg-flags" th:if="${m.editedAt != null or (m.deleted != null and m.deleted)}">
                 <span class="flag flag-deleted" th:if="${m.deleted != null and m.deleted}">🗑 удалено</span>
