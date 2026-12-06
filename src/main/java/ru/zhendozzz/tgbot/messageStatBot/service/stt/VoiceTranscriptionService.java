@@ -1,6 +1,7 @@
 package ru.zhendozzz.tgbot.messageStatBot.service.stt;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
 import org.telegram.telegrambots.meta.api.objects.Message;
 import org.telegram.telegrambots.meta.api.objects.Update;
@@ -9,6 +10,7 @@ import ru.zhendozzz.tgbot.messageStatBot.config.SttProperties;
 import ru.zhendozzz.tgbot.messageStatBot.dto.FileDto;
 import ru.zhendozzz.tgbot.messageStatBot.dto.MessageDTO;
 import ru.zhendozzz.tgbot.messageStatBot.message_executor.MessageExecutor;
+import ru.zhendozzz.tgbot.messageStatBot.service.LogService;
 import ru.zhendozzz.tgbot.messageStatBot.service.NeedProcessMessage;
 import ru.zhendozzz.tgbot.messageStatBot.service.SettingsService;
 import ru.zhendozzz.tgbot.messageStatBot.util.enums.ChatSettingConstants;
@@ -26,6 +28,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /** Распознаёт голосовые через локальный faster-whisper на srv1. */
 @Service
+@Order(100)
 @Slf4j
 public class VoiceTranscriptionService implements NeedProcessMessage {
 
@@ -36,6 +39,7 @@ public class VoiceTranscriptionService implements NeedProcessMessage {
     private final SttClient sttClient;
     private final MessageExecutor messageExecutor;
     private final SettingsService settingsService;
+    private final LogService logService;
     private final ThreadPoolExecutor executor;
 
     public VoiceTranscriptionService(
@@ -43,13 +47,15 @@ public class VoiceTranscriptionService implements NeedProcessMessage {
             VoiceFileDownloader downloader,
             SttClient sttClient,
             MessageExecutor messageExecutor,
-            SettingsService settingsService
+            SettingsService settingsService,
+            LogService logService
     ) {
         this.properties = properties;
         this.downloader = downloader;
         this.sttClient = sttClient;
         this.messageExecutor = messageExecutor;
         this.settingsService = settingsService;
+        this.logService = logService;
 
         AtomicInteger counter = new AtomicInteger();
         ThreadFactory factory = runnable -> {
@@ -112,6 +118,7 @@ public class VoiceTranscriptionService implements NeedProcessMessage {
             if (text.length() > MAX_TRANSCRIPT) {
                 text = text.substring(0, MAX_TRANSCRIPT) + "…";
             }
+            logService.updateVoiceText(chatId, messageId, text);
             messageExecutor.sendMessage(chatId, "🎙 " + text, messageId);
         } catch (Exception e) {
             log.warn("voice-stt: не удалось распознать голосовое: {}", e.getMessage());

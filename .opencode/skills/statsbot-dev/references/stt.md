@@ -21,7 +21,8 @@ Telegram voice → statsbot (VoiceFileDownloader)
 - `VoiceFileDownloader` — `getFile` + скачивание OGG во временный файл.
 - `SttClient` — multipart-запрос к srv1.
 - `VoiceTranscriptionService` — `NeedProcessMessage`: ставит распознавание в очередь,
-  отвечает `🎙 <текст>` реплаем на голосовое, удаляет временный файл.
+  отвечает `🎙 <текст>` реплаем на голосовое, удаляет временный файл и обновляет
+  `log.text` записи истории (вместо пустого текста).
 - `SttProperties` — `stt.enabled`, `stt.base-url`, `stt.token`, лимиты.
 
 ## Настройки

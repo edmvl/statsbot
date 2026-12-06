@@ -11,6 +11,7 @@ import ru.zhendozzz.tgbot.messageStatBot.entity.LogEdit;
 import ru.zhendozzz.tgbot.messageStatBot.repo.LogEditRepo;
 import ru.zhendozzz.tgbot.messageStatBot.repo.LogRepo;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -23,6 +24,7 @@ import java.util.stream.Collectors;
 import java.util.logging.Level;
 
 @Service
+@Order(0)
 @lombok.extern.java.Log
 public class LogService implements NeedProcessMessage {
 
@@ -182,13 +184,27 @@ public class LogService implements NeedProcessMessage {
         }
     }
 
-    /** Помечает сообщение удалённым (бот удалил его сам, например по фильтру слов). */    public void markDeleted(Long chatId, Integer messageId) {
+    /** Помечает сообщение удалённым (бот удалил его сам, например по фильтру слов). */
+    public void markDeleted(Long chatId, Integer messageId) {
         if (Objects.isNull(chatId) || Objects.isNull(messageId)) {
             return;
         }
         logRepo.findFirstByChatIdAndMessageId(String.valueOf(chatId), messageId)
                 .ifPresent(log -> {
                     log.setDeleted(true);
+                    logRepo.save(log);
+                });
+    }
+
+    /** Дописывает распознанный текст голосового в уже сохранённую запись истории. */
+    public void updateVoiceText(Long chatId, Integer messageId, String text) {
+        if (Objects.isNull(chatId) || Objects.isNull(messageId)
+                || Objects.isNull(text) || text.isBlank()) {
+            return;
+        }
+        logRepo.findFirstByChatIdAndMessageId(String.valueOf(chatId), messageId)
+                .ifPresent(log -> {
+                    log.setText(text);
                     logRepo.save(log);
                 });
     }

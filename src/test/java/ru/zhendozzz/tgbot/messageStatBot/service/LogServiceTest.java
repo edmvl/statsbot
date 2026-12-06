@@ -179,6 +179,27 @@ class LogServiceTest {
     }
 
     @Test
+    void updateVoiceTextWritesRecognizedText() {
+        Log existing = log(1L, "");
+        when(logRepo.findFirstByChatIdAndMessageId("-100", 10)).thenReturn(Optional.of(existing));
+
+        service.updateVoiceText(-100L, 10, "привет как дела");
+
+        assertThat(existing.getText()).isEqualTo("привет как дела");
+        verify(logRepo).save(existing);
+    }
+
+    @Test
+    void updateVoiceTextIgnoresBlankText() {
+        Log existing = log(1L, "");
+        when(logRepo.findFirstByChatIdAndMessageId("-100", 10)).thenReturn(Optional.of(existing));
+
+        service.updateVoiceText(-100L, 10, "  ");
+
+        verify(logRepo, never()).save(any(Log.class));
+    }
+
+    @Test
     void editsAreGroupedByMessageRow() {
         LogEdit first = edit(1L, "версия 1");
         LogEdit second = edit(1L, "версия 2");
