@@ -87,8 +87,16 @@ jobs:
             # Перезапускаем сервис
             systemctl restart ${{ env.SERVICE_NAME }}.service
 
-            # Ждём пару секунд и проверяем статус
-            sleep 30
-            systemctl is-active --quiet ${{ env.SERVICE_NAME }}.service \
-              && echo "✅ ${{ env.SERVICE_NAME }} перезапущен" \
-              || (echo "❌ Сервис не поднялся"; journalctl -u ${{ env.SERVICE_NAME }} -n 50 --no-pager; exit 1)
+            # Ждём, пока приложение реально поднимется: Flyway и прогрев
+            # на проде занимают больше 30 секунд, а Restart=always может
+            # отложить повторный запуск после неудачной попытки.
+            for i in $(seq 1 90); do
+              if systemctl is-active --quiet ${{ env.SERVICE_NAME }}.service; then
+                echo "✅ ${{ env.SERVICE_NAME }} перезапущен"
+                exit 0
+              fi
+              sleep 2
+            done
+            echo "❌ Сервис не поднялся"
+            journalctl -u ${{ env.SERVICE_NAME }} -n 80 --no-pager
+            exit 1
