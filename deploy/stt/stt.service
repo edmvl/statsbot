@@ -7,6 +7,7 @@ Type=simple
 User=stt
 Group=stt
 WorkingDirectory=/opt/stt
+Environment=HOME=/var/lib/stt
 EnvironmentFile=/etc/stt.env
 ExecStart=/opt/stt/venv/bin/uvicorn app:app --host 127.0.0.1 --port 8091 --workers 1
 Restart=always

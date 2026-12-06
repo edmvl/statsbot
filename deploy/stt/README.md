@@ -28,8 +28,14 @@ STT_LANGUAGE=ru
 STT_THREADS=4
 STT_CACHE=/var/lib/stt
 STT_MAX_BYTES=26214400
+HOME=/var/lib/stt
+HF_HOME=/var/lib/stt/hf
+HF_XET_CACHE=/var/lib/stt/xet
+XDG_CACHE_HOME=/var/lib/stt/.cache
 EOF
 chmod 600 /etc/stt.env
+mkdir -p /var/lib/stt/hf /var/lib/stt/xet /var/lib/stt/.cache
+chown -R stt:stt /var/lib/stt
 
 cp stt.service /etc/systemd/system/stt.service
 systemctl daemon-reload
