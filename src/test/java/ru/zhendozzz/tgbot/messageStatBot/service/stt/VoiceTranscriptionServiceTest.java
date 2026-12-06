@@ -8,6 +8,8 @@ import ru.zhendozzz.tgbot.messageStatBot.config.SttProperties;
 import ru.zhendozzz.tgbot.messageStatBot.dto.FileDto;
 import ru.zhendozzz.tgbot.messageStatBot.dto.MessageDTO;
 import ru.zhendozzz.tgbot.messageStatBot.message_executor.MessageExecutor;
+import ru.zhendozzz.tgbot.messageStatBot.service.SettingsService;
+import ru.zhendozzz.tgbot.messageStatBot.util.enums.ChatSettingConstants;
 import ru.zhendozzz.tgbot.messageStatBot.util.enums.FileTypes;
 
 import java.nio.file.Files;
@@ -28,8 +30,10 @@ class VoiceTranscriptionServiceTest {
         VoiceFileDownloader downloader = mock(VoiceFileDownloader.class);
         SttClient sttClient = mock(SttClient.class);
         MessageExecutor messageExecutor = mock(MessageExecutor.class);
+        SettingsService settingsService = mock(SettingsService.class);
+        when(settingsService.isEnabled(10L, ChatSettingConstants.ENABLE_VOICE)).thenReturn(true);
         VoiceTranscriptionService service = new VoiceTranscriptionService(
-                properties, downloader, sttClient, messageExecutor);
+                properties, downloader, sttClient, messageExecutor, settingsService);
 
         Path audio = Files.createTempFile("voice-test-", ".ogg");
         Files.write(audio, new byte[]{1, 2, 3});

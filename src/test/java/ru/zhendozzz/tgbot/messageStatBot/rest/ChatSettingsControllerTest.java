@@ -6,6 +6,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.ui.ExtendedModelMap;
 import ru.zhendozzz.tgbot.messageStatBot.entity.ChatSettings;
+import ru.zhendozzz.tgbot.messageStatBot.message_executor.MessageExecutor;
 import ru.zhendozzz.tgbot.messageStatBot.repo.ChatSettingsRepo;
 import ru.zhendozzz.tgbot.messageStatBot.rest.ChatSettingsController.ChatSettingView;
 import ru.zhendozzz.tgbot.messageStatBot.service.CurrentUserService;
@@ -18,6 +19,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -26,8 +28,9 @@ class ChatSettingsControllerTest {
     private final ChatSettingsRepo chatSettingsRepo = mock(ChatSettingsRepo.class);
     private final SummaryService summaryService = mock(SummaryService.class);
     private final CurrentUserService currentUserService = mock(CurrentUserService.class);
+    private final MessageExecutor messageExecutor = mock(MessageExecutor.class);
     private final ChatSettingsController controller =
-            new ChatSettingsController(chatSettingsRepo, summaryService, currentUserService);
+            new ChatSettingsController(chatSettingsRepo, summaryService, currentUserService, messageExecutor);
 
     @Test
     @SuppressWarnings("unchecked")
@@ -36,7 +39,7 @@ class ChatSettingsControllerTest {
         when(currentUserService.isSuperAdmin(any())).thenReturn(false);
         ExtendedModelMap model = new ExtendedModelMap();
 
-        controller.getChatSettings("-100", null, new MockHttpServletRequest(), model);
+        controller.getChatSettings("-100", null, null, new MockHttpServletRequest(), model);
 
         List<ChatSettingView> settings = (List<ChatSettingView>) model.get("settings");
         assertThat(settings).extracting(ChatSettingView::getName)
@@ -61,5 +64,30 @@ class ChatSettingsControllerTest {
         assertThat(saved.getAllValues())
                 .extracting(ChatSettings::getSettingName)
                 .doesNotContain("chat_unavailable");
+    }
+
+    @Test
+    void leaveChatSendsCommentAndLeavesForSuperAdmin() throws Exception {
+        when(currentUserService.isSuperAdmin(any())).thenReturn(true);
+        when(messageExecutor.sendMessage("-100", "До свидания")).thenReturn(1);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        controller.leaveChat("-100", "До свидания", new MockHttpServletRequest(), response);
+
+        verify(messageExecutor).sendMessage("-100", "До свидания");
+        verify(messageExecutor).leaveChat(-100L);
+        assertThat(response.getRedirectedUrl()).isEqualTo("/app/chats");
+    }
+
+    @Test
+    void leaveChatIsForbiddenForNonSuperAdmin() throws Exception {
+        when(currentUserService.isSuperAdmin(any())).thenReturn(false);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        controller.leaveChat("-100", "До свидания", new MockHttpServletRequest(), response);
+
+        assertThat(response.getStatus()).isEqualTo(403);
+        verify(messageExecutor, never()).sendMessage(anyString(), anyString());
+        verify(messageExecutor, never()).leaveChat(any());
     }
 }

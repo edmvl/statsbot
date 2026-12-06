@@ -46,6 +46,7 @@
 | `/app/chats` | `chats.html` | админ чата / супер |
 | `/app/chat/{chatId}` | `chat.html` | админ чата / супер |
 | `/app/chat-settings/{chatId}` | `chat-settings.html` | админ чата / супер |
+| `POST /app/chat-settings/{chatId}/leave` | — | **только супер-админ**: комментарий в чат, затем `LeaveChat` |
 | `/app/chat-admins/{chatId}` | `chat-admins.html` | админ чата / супер |
 | `/app/trips` | `trips.html` («Поездки», фильтры «От»/«До») | всем |
 | `/app/reviews/{userId}` | `driver-reviews.html` | всем |

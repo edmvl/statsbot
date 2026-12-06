@@ -10,6 +10,8 @@ import ru.zhendozzz.tgbot.messageStatBot.dto.FileDto;
 import ru.zhendozzz.tgbot.messageStatBot.dto.MessageDTO;
 import ru.zhendozzz.tgbot.messageStatBot.message_executor.MessageExecutor;
 import ru.zhendozzz.tgbot.messageStatBot.service.NeedProcessMessage;
+import ru.zhendozzz.tgbot.messageStatBot.service.SettingsService;
+import ru.zhendozzz.tgbot.messageStatBot.util.enums.ChatSettingConstants;
 import ru.zhendozzz.tgbot.messageStatBot.util.enums.FileTypes;
 
 import javax.annotation.PreDestroy;
@@ -33,18 +35,21 @@ public class VoiceTranscriptionService implements NeedProcessMessage {
     private final VoiceFileDownloader downloader;
     private final SttClient sttClient;
     private final MessageExecutor messageExecutor;
+    private final SettingsService settingsService;
     private final ThreadPoolExecutor executor;
 
     public VoiceTranscriptionService(
             SttProperties properties,
             VoiceFileDownloader downloader,
             SttClient sttClient,
-            MessageExecutor messageExecutor
+            MessageExecutor messageExecutor,
+            SettingsService settingsService
     ) {
         this.properties = properties;
         this.downloader = downloader;
         this.sttClient = sttClient;
         this.messageExecutor = messageExecutor;
+        this.settingsService = settingsService;
 
         AtomicInteger counter = new AtomicInteger();
         ThreadFactory factory = runnable -> {
@@ -74,6 +79,9 @@ public class VoiceTranscriptionService implements NeedProcessMessage {
             return;
         }
         if (Objects.nonNull(message.getFrom()) && Boolean.TRUE.equals(message.getFrom().getIsBot())) {
+            return;
+        }
+        if (!settingsService.isEnabled(messageDTO.getChatId(), ChatSettingConstants.ENABLE_VOICE)) {
             return;
         }
         Voice voice = message.getVoice();

@@ -169,6 +169,53 @@
             font-size: 13px;
             color: var(--muted);
         }
+
+        .leave-box {
+            margin-top: 28px;
+            padding: 16px;
+            border: 1px solid var(--danger);
+            border-radius: 12px;
+            background: var(--card-bg);
+        }
+
+        .leave-box h2 {
+            margin: 0 0 6px;
+            font-size: 17px;
+        }
+
+        .leave-comment {
+            width: 100%;
+            box-sizing: border-box;
+            min-height: 76px;
+            margin: 10px 0;
+            padding: 10px 12px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            background: var(--inner-bg);
+            color: var(--text);
+            font-family: inherit;
+            font-size: 14px;
+            resize: vertical;
+        }
+
+        .leave-btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 10px;
+            background: var(--danger);
+            color: var(--on-accent);
+            font-family: inherit;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .leave-error {
+            margin: 8px 0 0;
+            color: var(--danger);
+            font-size: 13px;
+        }
     </style>
 </head>
 <body>
@@ -212,6 +259,20 @@
        th:text="${summaryResult == 'sent'
                 ? 'Саммари отправлено в чат.'
                 : 'Саммари не отправлено: мало сообщений, уже отправлено за вчера или ошибка API (см. лог).'}"></p>
+
+    <!-- Только супер-админ: сообщение в чат, затем LeaveChat. -->
+    <div class="leave-box" th:if="${superAdmin}">
+        <h2>Вывести бота из чата</h2>
+        <p class="summary-notice">Сообщение ниже уйдёт в чат перед выходом. Бот покинет группу без возможности вернуться автоматически.</p>
+        <form method="post"
+              th:action="@{/app/chat-settings/{chatId}/leave(chatId=${chatId})}"
+              onsubmit="return confirm('Вывести бота из этого чата?');">
+            <textarea name="comment" class="leave-comment" maxlength="1000"
+                      placeholder="Комментарий для чата (необязательно)"></textarea>
+            <button type="submit" class="leave-btn">Вывести бота из чата</button>
+        </form>
+        <p class="leave-error" th:if="${leaveError != null}">Не удалось отправить сообщение или выйти из чата. Проверь права бота и лог.</p>
+    </div>
 </div>
 </body>
 </html>

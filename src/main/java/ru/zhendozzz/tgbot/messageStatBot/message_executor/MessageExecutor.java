@@ -44,6 +44,9 @@ public interface MessageExecutor {
 
     void deleteMessage(Long chatId, Integer messageId);
 
+    /** Вывести бота из чата (LeaveChat). */
+    void leaveChat(Long chatId);
+
     void banUser(Long chatId, Long userId);
 
     void banUser(String chatId, String userId);

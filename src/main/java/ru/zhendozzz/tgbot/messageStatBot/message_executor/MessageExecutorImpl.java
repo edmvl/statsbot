@@ -3,6 +3,7 @@ package ru.zhendozzz.tgbot.messageStatBot.message_executor;
 import org.telegram.telegrambots.meta.api.methods.groupadministration.BanChatMember;
 import org.telegram.telegrambots.meta.api.methods.groupadministration.GetChat;
 import org.telegram.telegrambots.meta.api.methods.groupadministration.GetChatMember;
+import org.telegram.telegrambots.meta.api.methods.groupadministration.LeaveChat;
 import org.telegram.telegrambots.meta.api.methods.groupadministration.RestrictChatMember;
 import org.telegram.telegrambots.meta.api.methods.groupadministration.SetChatStickerSet;
 import org.telegram.telegrambots.meta.api.methods.groupadministration.UnbanChatMember;
@@ -342,6 +343,17 @@ public class MessageExecutorImpl implements MessageExecutor {
             tgBot.execute(deleteMessage);
         } catch (TelegramApiException e) {
             log.error("{}", e.getMessage());
+        }
+    }
+
+    @Override
+    public void leaveChat(Long chatId) {
+        LeaveChat leaveChat = new LeaveChat();
+        leaveChat.setChatId(chatId);
+        try {
+            tgBot.execute(leaveChat);
+        } catch (TelegramApiException e) {
+            throw new RuntimeException("Не удалось вывести бота из чата: " + e.getMessage(), e);
         }
     }
 

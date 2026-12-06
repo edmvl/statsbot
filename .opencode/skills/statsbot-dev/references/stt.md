@@ -26,6 +26,10 @@ Telegram voice → statsbot (VoiceFileDownloader)
 
 ## Настройки
 
+Распознавание включается **по чатам**: настройка `enable_voice`
+(«Распознавание голосовых») в `/app/chat-settings/{chatId}`. По умолчанию она
+выключена — голосовые не обрабатываются, пока админ чата её не включит.
+
 ```properties
 stt.enabled=true
 stt.base-url=https://waper2.ru/stt

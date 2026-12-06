@@ -16,6 +16,8 @@ public enum ChatSettingConstants {
     ENABLE_SUMMARY("enable_summary"),
     /** Фильтр рекламы сторонних каналов (упоминание @channel + рекламные слова). */
     ENABLE_AD_FILTER("enable_ad_filter"),
+    /** Распознавание голосовых через srv1. По умолчанию выключено. */
+    ENABLE_VOICE("enable_voice"),
     /** Разрешить приглашения в игры «Дурак» в этот чат. */
     ENABLE_DURAK_INVITES("enable_durak_invites"),
     /** Служебный флаг: Telegram ответил «chat not found», рассылки в чат остановлены. */

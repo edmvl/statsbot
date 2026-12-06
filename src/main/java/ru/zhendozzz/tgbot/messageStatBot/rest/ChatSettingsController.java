@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import ru.zhendozzz.tgbot.messageStatBot.entity.ChatSettings;
+import ru.zhendozzz.tgbot.messageStatBot.message_executor.MessageExecutor;
 import ru.zhendozzz.tgbot.messageStatBot.repo.ChatSettingsRepo;
 import ru.zhendozzz.tgbot.messageStatBot.service.CurrentUserService;
 import ru.zhendozzz.tgbot.messageStatBot.service.SummaryService;
@@ -27,18 +28,22 @@ public class ChatSettingsController {
     private final ChatSettingsRepo chatSettingsRepo;
     private final SummaryService summaryService;
     private final CurrentUserService currentUserService;
+    private final MessageExecutor messageExecutor;
 
     public ChatSettingsController(ChatSettingsRepo chatSettingsRepo,
                                   SummaryService summaryService,
-                                  CurrentUserService currentUserService) {
+                                  CurrentUserService currentUserService,
+                                  MessageExecutor messageExecutor) {
         this.chatSettingsRepo = chatSettingsRepo;
         this.summaryService = summaryService;
         this.currentUserService = currentUserService;
+        this.messageExecutor = messageExecutor;
     }
 
     @GetMapping("/{chatId}")
     public String getChatSettings(@PathVariable String chatId,
                                   @RequestParam(value = "summary", required = false) String summary,
+                                  @RequestParam(value = "leaveError", required = false) String leaveError,
                                   HttpServletRequest request,
                                   Model model) {
         List<ChatSettingView> settings = new ArrayList<>();
@@ -56,6 +61,7 @@ public class ChatSettingsController {
         model.addAttribute("superAdmin", currentUserService.isSuperAdmin(request));
         model.addAttribute("lastSummaryDate", summaryService.lastSummaryDate(chatId));
         model.addAttribute("summaryResult", summary);
+        model.addAttribute("leaveError", leaveError);
         return "chat-settings";
     }
 
@@ -93,6 +99,39 @@ public class ChatSettingsController {
     }
 
     /**
+     * Вывести бота из чата. Доступно только супер-админу.
+     * Сначала отправляем комментарий в чат, затем LeaveChat.
+     */
+    @PostMapping("/{chatId}/leave")
+    public void leaveChat(@PathVariable String chatId,
+                          @RequestParam(value = "comment", required = false) String comment,
+                          HttpServletRequest request,
+                          HttpServletResponse response) throws IOException {
+        if (!currentUserService.isSuperAdmin(request)) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN, "Access denied");
+            return;
+        }
+        String text = Objects.toString(comment, "").trim();
+        if (text.isEmpty()) {
+            text = "Бот покидает чат по решению администратора.";
+        }
+        if (text.length() > 1000) {
+            text = text.substring(0, 1000);
+        }
+        try {
+            Integer messageId = messageExecutor.sendMessage(chatId, text);
+            if (Objects.isNull(messageId)) {
+                response.sendRedirect("/app/chat-settings/" + chatId + "?leaveError=1");
+                return;
+            }
+            messageExecutor.leaveChat(Long.valueOf(chatId));
+            response.sendRedirect("/app/chats");
+        } catch (Exception e) {
+            response.sendRedirect("/app/chat-settings/" + chatId + "?leaveError=1");
+        }
+    }
+
+    /**
      * DTO для отображения настройки в шаблоне.
      */
     public static class ChatSettingView {
@@ -124,6 +163,7 @@ public class ChatSettingsController {
                 case "enable_bot_mention_filter": return "Запрет ботов";
                 case "enable_summary": return "Саммари за день";
                 case "enable_ad_filter": return "Фильтр рекламы";
+                case "enable_voice": return "Распознавание голосовых";
                 case "enable_durak_invites": return "Приглашения в игры";
                 default: return name;
             }
