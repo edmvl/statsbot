@@ -38,6 +38,11 @@
 Остальные страницы проверяют права внутри метода (например, `feedback-list`, `bans`,
 `feedback-chat/{id}/close` — админ канала поездок).
 
+Глобальная блокировка: супер-админ добавляет Telegram user id на `/app/blocked-users`.
+`BlockedUserInterceptor` закрывает все `/app/**` (кроме bootstrap без initData),
+`FeedbackController` — `/api/feedback`, `DurakHandshakeInterceptor` — WebSocket дурака.
+Супер-админ не блокируется.
+
 ## Страницы
 
 | URL | Шаблон | Доступ |
@@ -49,6 +54,8 @@
 | `/app/chat-settings/{chatId}` | `chat-settings.html` | админ чата / супер |
 | `POST /app/chat-settings/{chatId}/leave` | — | **только супер-админ**: комментарий в чат, затем `LeaveChat` |
 | `/app/chat-admins/{chatId}` | `chat-admins.html` | админ чата / супер |
+| `/app/blocked-users` | `blocked-users.html` | **только супер-админ**: глобальная блокировка Mini App |
+| `blocked_user` | `V33__blocked_user.sql` | глобальный блок: `/app/**`, `/api/feedback`, WebSocket дурака |
 | `/app/trips` | `trips.html` («Поездки», фильтры «От»/«До») | всем |
 | `/app/reviews/{userId}` | `driver-reviews.html` | всем |
 | `/app/subscriptions`, `/app/my-subscriptions` | `subscriptions.html`, `my-subscriptions.html` | супер / свои подписки |

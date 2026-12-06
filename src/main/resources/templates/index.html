@@ -220,6 +220,16 @@
             <span class="menu-arrow">›</span>
         </a>
 
+        <a class="menu-card" href="/app/blocked-users" data-super-admin-only
+           th:attr="hidden=${superAdmin == null || !superAdmin}">
+            <span class="menu-icon">🚫</span>
+            <span class="menu-text">
+                <span class="menu-title">Блокировка Mini App</span>
+                <span class="menu-desc">Запретить хулиганам открывать приложение и жаловаться</span>
+            </span>
+            <span class="menu-arrow">›</span>
+        </a>
+
         <a class="menu-card" href="/app/feedback-list" data-trip-admin-only
            th:attr="hidden=${tripAdmin == null || !tripAdmin}">
             <span class="menu-icon">📨</span>

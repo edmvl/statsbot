@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import ru.zhendozzz.tgbot.messageStatBot.dto.ApiResponse;
 import ru.zhendozzz.tgbot.messageStatBot.dto.ChatMemberViewDto;
+import ru.zhendozzz.tgbot.messageStatBot.service.BlockedUserService;
 import ru.zhendozzz.tgbot.messageStatBot.service.CurrentUserService;
 import ru.zhendozzz.tgbot.messageStatBot.service.FeedbackService;
 
@@ -20,10 +21,13 @@ public class FeedbackController {
 
     private final FeedbackService feedbackService;
     private final CurrentUserService currentUserService;
+    private final BlockedUserService blockedUserService;
 
-    public FeedbackController(FeedbackService feedbackService, CurrentUserService currentUserService) {
+    public FeedbackController(FeedbackService feedbackService, CurrentUserService currentUserService,
+                              BlockedUserService blockedUserService) {
         this.feedbackService = feedbackService;
         this.currentUserService = currentUserService;
+        this.blockedUserService = blockedUserService;
     }
 
     /** Поиск пользователя, на которого отправляется обращение. */
@@ -34,6 +38,10 @@ public class FeedbackController {
         if (userId == null) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(List.of(Map.of("message", "Откройте приложение через Telegram")));
+        }
+        if (blockedUserService.isBlocked(userId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(List.of(Map.of("message", "Отправка жалоб заблокирована")));
         }
         List<ChatMemberViewDto> users = feedbackService.findComplainableUsers(query);
         return ResponseEntity.ok(users.stream()
@@ -67,6 +75,10 @@ public class FeedbackController {
         if (userId == null) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(new ApiResponse(false, "Откройте приложение через Telegram", null));
+        }
+        if (blockedUserService.isBlocked(userId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ApiResponse(false, "Отправка жалоб заблокирована", null));
         }
 
         try {

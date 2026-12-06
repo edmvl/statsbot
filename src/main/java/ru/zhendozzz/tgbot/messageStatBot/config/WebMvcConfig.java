@@ -9,17 +9,24 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
     private final SuperAdminAuthInterceptor superAdminAuthInterceptor;
     private final ChatAdminAuthInterceptor chatAdminAuthInterceptor;
+    private final BlockedUserInterceptor blockedUserInterceptor;
 
     public WebMvcConfig(
             SuperAdminAuthInterceptor superAdminAuthInterceptor,
-            ChatAdminAuthInterceptor chatAdminAuthInterceptor
+            ChatAdminAuthInterceptor chatAdminAuthInterceptor,
+            BlockedUserInterceptor blockedUserInterceptor
     ) {
         this.superAdminAuthInterceptor = superAdminAuthInterceptor;
         this.chatAdminAuthInterceptor = chatAdminAuthInterceptor;
+        this.blockedUserInterceptor = blockedUserInterceptor;
     }
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+        // Глобальная блокировка Mini App проверяется раньше админских прав.
+        registry.addInterceptor(blockedUserInterceptor)
+                .addPathPatterns("/app/**");
+
         // Страницы конкретного чата: супер-админ или администратор этого чата.
         registry.addInterceptor(chatAdminAuthInterceptor)
                 .addPathPatterns("/app/chats", "/app/chats/**", "/app/chat/**",
@@ -28,7 +35,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
         // Общие админские разделы остаются только для супер-админа.
         // Личные сообщения боту — тоже интимный раздел, доступен только супер-админу.
         registry.addInterceptor(superAdminAuthInterceptor)
-                .addPathPatterns("/app/subscriptions", "/app/ads",
+                .addPathPatterns("/app/subscriptions", "/app/ads", "/app/blocked-users",
                         "/app/dms", "/app/dm/**", "/app/summary/**",
                         "/api/ads", "/api/ads/**");
     }

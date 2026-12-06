@@ -6,7 +6,9 @@ import org.springframework.http.server.ServletServerHttpRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.server.HandshakeInterceptor;
+import ru.zhendozzz.tgbot.messageStatBot.service.BlockedUserService;
 import ru.zhendozzz.tgbot.messageStatBot.service.TelegramWebAppAuthService;
+import ru.zhendozzz.tgbot.messageStatBot.util.AccessConstants;
 import ru.zhendozzz.tgbot.messageStatBot.util.TelegramRequest;
 
 import javax.servlet.http.HttpServletRequest;
@@ -20,9 +22,12 @@ import java.util.Map;
 public class DurakHandshakeInterceptor implements HandshakeInterceptor {
 
     private final TelegramWebAppAuthService authService;
+    private final BlockedUserService blockedUserService;
 
-    public DurakHandshakeInterceptor(TelegramWebAppAuthService authService) {
+    public DurakHandshakeInterceptor(TelegramWebAppAuthService authService,
+                                     BlockedUserService blockedUserService) {
         this.authService = authService;
+        this.blockedUserService = blockedUserService;
     }
 
     @Override
@@ -39,6 +44,10 @@ public class DurakHandshakeInterceptor implements HandshakeInterceptor {
         String initData = TelegramRequest.initData(servletRequest);
         Long userId = authService.getVerifiedUserId(initData);
         if (userId == null) {
+            return false;
+        }
+        if (!AccessConstants.SUPER_ADMIN_ID.equals(userId)
+                && blockedUserService.isBlocked(String.valueOf(userId))) {
             return false;
         }
         attributes.put(DurakWebSocketHandler.USER_ID_ATTRIBUTE, String.valueOf(userId));

@@ -19,6 +19,7 @@ import ru.zhendozzz.tgbot.messageStatBot.dto.SubscriptionGroupDto;
 import ru.zhendozzz.tgbot.messageStatBot.dto.TripViewDto;
 import ru.zhendozzz.tgbot.messageStatBot.entity.TgUser;
 import ru.zhendozzz.tgbot.messageStatBot.entity.BannedUser;
+import ru.zhendozzz.tgbot.messageStatBot.entity.BlockedUser;
 import ru.zhendozzz.tgbot.messageStatBot.entity.FeedBack;
 import ru.zhendozzz.tgbot.messageStatBot.entity.LogEdit;
 import ru.zhendozzz.tgbot.messageStatBot.entity.Quest;
@@ -198,6 +199,28 @@ class TemplateRenderTest {
                 .contains("Сделать сейчас")
                 .contains("Переслать заново")
                 .contains("name=\"force\" value=\"true\"");
+    }
+
+    @Test
+    void rendersBlockedUsersPage() {
+        TemplateEngine engine = engine();
+        WebContext context = webContext();
+        baseVars(context);
+
+        BlockedUser blocked = new BlockedUser();
+        blocked.setUserId("42");
+        blocked.setUserName("Иван");
+        blocked.setReason("спам жалобами");
+        blocked.setBlockedBy("1");
+        blocked.setBlockedAt(LocalDateTime.now());
+        context.setVariable("blockedUsers", List.of(blocked));
+
+        String html = engine.process("blocked-users", context);
+
+        assertThat(html)
+                .contains("Блокировка Mini App")
+                .contains("Иван")
+                .contains("спам жалобами");
     }
 
     @Test

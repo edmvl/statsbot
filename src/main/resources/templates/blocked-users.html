@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Блокировка Mini App</title>
+    <script th:src="@{/js/telegram-web-app.js}" defer></script>
+    <script th:src="@{/js/app-back.js(v=13)}" data-back="/app" defer></script>
+    <link rel="stylesheet" th:href="@{/css/theme.css}">
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--page-bg); color: var(--text); padding: 16px; margin: 0; min-height: 100vh; }
+        .container { max-width: 640px; margin: 0 auto; }
+        h1 { font-size: 21px; margin: 0 0 6px; }
+        .subtitle { color: var(--muted); font-size: 13px; margin: 0 0 18px; }
+        .panel { background: var(--card-bg); border: 1px solid var(--line-soft);
+            border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; }
+        .panel h2 { font-size: 16px; margin: 0 0 10px; }
+        label { display: block; color: var(--muted); font-size: 12px; margin: 8px 0 4px; }
+        input, textarea { width: 100%; box-sizing: border-box; padding: 10px 12px;
+            border: 1px solid var(--line); border-radius: 9px; background: var(--inner-bg);
+            color: var(--text); font: inherit; font-size: 14px; }
+        textarea { min-height: 70px; resize: vertical; }
+        button { margin-top: 10px; padding: 11px 14px; border: 0; border-radius: 9px;
+            background: var(--danger); color: var(--on-accent); font: inherit; font-weight: 600;
+            cursor: pointer; }
+        .unblock { background: var(--soft); color: var(--text); border: 1px solid var(--line);
+            padding: 7px 10px; margin: 0; font-size: 13px; }
+        .item { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start;
+            padding: 10px 0; border-top: 1px solid var(--line-soft); }
+        .item:first-of-type { border-top: 0; padding-top: 0; }
+        .who { font-weight: 600; font-size: 14px; }
+        .meta { color: var(--muted); font-size: 12px; margin-top: 3px; }
+        .reason { color: var(--text); font-size: 13px; margin-top: 5px; white-space: pre-wrap; }
+        .empty { color: var(--muted); font-size: 14px; }
+        .flash { padding: 10px 12px; border-radius: 9px; font-size: 13px; margin-bottom: 12px; }
+        .ok { background: var(--soft); border: 1px solid var(--good); color: var(--text); }
+        .err { background: var(--soft); border: 1px solid var(--danger); color: var(--text); }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Блокировка Mini App</h1>
+    <p class="subtitle">Глобально запрещает пользователю открывать мини-приложение и отправлять жалобы.</p>
+
+    <div class="flash ok" th:if="${blockSuccess != null}" th:text="${blockSuccess}">Пользователь заблокирован</div>
+    <div class="flash err" th:if="${blockError != null}" th:text="${blockError}">Ошибка</div>
+
+    <div class="panel">
+        <h2>Заблокировать пользователя</h2>
+        <form method="post" th:action="@{/app/blocked-users/block}">
+            <label for="userId">Telegram user ID</label>
+            <input id="userId" name="userId" inputmode="numeric" required placeholder="115965184">
+            <label for="userName">Имя (необязательно)</label>
+            <input id="userName" name="userName" maxlength="255" placeholder="Иван Иванов">
+            <label for="reason">Причина</label>
+            <textarea id="reason" name="reason" maxlength="500" placeholder="Например: спам жалобами"></textarea>
+            <button type="submit">Заблокировать Mini App</button>
+        </form>
+    </div>
+
+    <div class="panel">
+        <h2>Заблокированные</h2>
+        <p class="empty" th:if="${#lists.isEmpty(blockedUsers)}">Пока никого нет.</p>
+        <div class="item" th:each="blocked : ${blockedUsers}">
+            <div>
+                <div class="who" th:text="${blocked.userName != null and !#strings.isEmpty(blocked.userName)
+                        ? blocked.userName : blocked.userId}">Пользователь</div>
+                <div class="meta">
+                    ID <span th:text="${blocked.userId}">1</span>
+                    · <span th:text="${blocked.blockedAt != null
+                            ? #temporals.format(blocked.blockedAt, 'dd.MM.yyyy HH:mm') : '—'}">—</span>
+                    · <span th:text="'кем: ' + ${blocked.blockedBy}">кем: 1</span>
+                </div>
+                <div class="reason" th:if="${blocked.reason != null and !#strings.isEmpty(blocked.reason)}"
+                     th:text="${blocked.reason}">Причина</div>
+            </div>
+            <form method="post" th:action="@{/app/blocked-users/{id}/unblock(id=${blocked.userId})}">
+                <button class="unblock" type="submit">Разблокировать</button>
+            </form>
+        </div>
+    </div>
+</div>
+</body>
+</html>
