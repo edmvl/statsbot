@@ -4,6 +4,7 @@ import org.telegram.telegrambots.meta.api.objects.Update;
 import ru.zhendozzz.tgbot.messageStatBot.dto.ChattyDaysDto;
 import ru.zhendozzz.tgbot.messageStatBot.dto.MessageDTO;
 import ru.zhendozzz.tgbot.messageStatBot.dto.StatsViewDto;
+import ru.zhendozzz.tgbot.messageStatBot.entity.Marriage;
 import ru.zhendozzz.tgbot.messageStatBot.message_executor.MessageExecutor;
 import ru.zhendozzz.tgbot.messageStatBot.repo.LogRepo;
 import ru.zhendozzz.tgbot.messageStatBot.util.enums.BotCommands;
@@ -20,6 +21,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Service
@@ -29,13 +31,16 @@ public class StatsService implements CommandExecutable {
     private final MessageExecutor messageExecutor;
 
     private final SettingsService settingsService;
+    private final MarriageService marriageService;
 
     public StatsService(
-            LogRepo logRepo, MessageExecutor messageExecutor, SettingsService settingsService
+            LogRepo logRepo, MessageExecutor messageExecutor, SettingsService settingsService,
+            MarriageService marriageService
     ) {
         this.logRepo = logRepo;
         this.messageExecutor = messageExecutor;
         this.settingsService = settingsService;
+        this.marriageService = marriageService;
     }
 
 
@@ -76,6 +81,7 @@ public class StatsService implements CommandExecutable {
         StringBuilder text = new StringBuilder();
         text.append("Статистика за эту неделю\n");
         List<MessageEntity> messageEntities = getMessageEntities(top, text);
+        appendMarriages(chatId, text);
         sendMessage(chatId, messageEntities, text.toString());
     }
 
@@ -91,10 +97,12 @@ public class StatsService implements CommandExecutable {
 
     private void sendMessage(Long chatId, List<MessageEntity> messageEntities, String text) {
         SendMessage sendMessage = new SendMessage();
-        if (messageEntities.isEmpty()) {
+        if (messageEntities.isEmpty() && (Objects.isNull(text) || text.isBlank())) {
             sendMessage.setText("Что то сегодня молчат все...");
         } else {
-            sendMessage.setEntities(messageEntities);
+            if (!messageEntities.isEmpty()) {
+                sendMessage.setEntities(messageEntities);
+            }
             sendMessage.setText(text);
         }
         sendMessage.setChatId(chatId);
@@ -126,7 +134,33 @@ public class StatsService implements CommandExecutable {
         StringBuilder text = new StringBuilder();
         text.append("Топ 10 болтунов за день:\n");
         List<MessageEntity> messageEntities = getMessageEntities(top, text);
+        boolean hasMarriages = appendMarriages(chatId, text);
+        if (top.isEmpty() && !hasMarriages) {
+            sendMessage(chatId, "Что то сегодня молчат все...");
+            return;
+        }
         sendMessage(chatId, messageEntities, text.toString());
+    }
+
+    /**
+     * Добавляет топ-3 активных браков. Старшие браки — самые длительные.
+     *
+     * @return {@code true}, если браки есть
+     */
+    private boolean appendMarriages(Long chatId, StringBuilder text) {
+        List<Marriage> marriages = marriageService.topLongest(String.valueOf(chatId));
+        text.append("\nТоп 3 самых длительных брака:\n");
+        if (marriages.isEmpty()) {
+            text.append("Пока нет браков.\n");
+            return false;
+        }
+        for (Marriage marriage : marriages) {
+            text.append(marriageService.coupleNames(marriage))
+                    .append(" — ")
+                    .append(marriageService.durationText(marriage))
+                    .append('\n');
+        }
+        return true;
     }
 
     public void sendChattyDays(Long chatId) {

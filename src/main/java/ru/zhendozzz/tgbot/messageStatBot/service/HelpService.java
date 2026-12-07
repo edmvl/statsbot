@@ -28,6 +28,8 @@ public class HelpService implements CommandExecutable {
                 message.append(BotCommands.QUIZ.getCommand()).append(" : ").append(BotCommands.QUIZ.getExplainer()).append(eof);
                 message.append(BotCommands.STATUS.getCommand()).append(" : ").append(BotCommands.STATUS.getExplainer()).append(eof);
                 message.append(BotCommands.STICKER.getCommand()).append(" : ").append(BotCommands.STICKER.getExplainer()).append(eof);
+                message.append(BotCommands.MARRIAGE.getCommand()).append(" : ").append(BotCommands.MARRIAGE.getExplainer()).append(eof);
+                message.append(BotCommands.DIVORCE.getCommand()).append(" : ").append(BotCommands.DIVORCE.getExplainer()).append(eof);
                 message.append("Действия (.погладить и др.) : если настроены в настройках чата — укажите @ник или ответьте на сообщение").append(eof);
             } else {
                 message.append("Для начала нажмите кнопку Меню").append(eof);
