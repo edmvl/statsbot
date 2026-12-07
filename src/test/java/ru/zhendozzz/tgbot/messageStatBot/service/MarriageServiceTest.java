@@ -18,7 +18,6 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
@@ -32,14 +31,14 @@ class MarriageServiceTest {
     private final MarriageRepo marriageRepo = mock(MarriageRepo.class);
     private final UserRepo userRepo = mock(UserRepo.class);
     private final MessageExecutor messageExecutor = mock(MessageExecutor.class);
-    private final SettingsService settingsService = mock(SettingsService.class);
+    private final ChatAdminService chatAdminService = mock(ChatAdminService.class);
     private final MarriageCertificateService certificateService = mock(MarriageCertificateService.class);
     private final MarriageService service = new MarriageService(
-            marriageRepo, userRepo, messageExecutor, settingsService, certificateService);
+            marriageRepo, userRepo, messageExecutor, chatAdminService, certificateService);
 
     @Test
     void adminMarriesTwoMentionedUsersAndSendsCertificate() throws Exception {
-        when(settingsService.isUserAdmin(-100L, 1L)).thenReturn(true);
+        when(chatAdminService.isAdmin(-100L, 1L)).thenReturn(true);
         when(marriageRepo.findActiveByUser(anyString(), anyString())).thenReturn(List.of());
         when(certificateService.render(any(), anyString())).thenReturn(new byte[]{1, 2, 3});
         when(messageExecutor.sendMediaFiles(eq("-100"), anyString(), any())).thenReturn("1");
@@ -67,7 +66,7 @@ class MarriageServiceTest {
 
     @Test
     void onlyAdminCanMarry() {
-        when(settingsService.isUserAdmin(-100L, 1L)).thenReturn(false);
+        when(chatAdminService.isAdmin(-100L, 1L)).thenReturn(false);
 
         service.executeCommand(dto(".брак @ivan @petr", 1L), mock(Update.class));
 
@@ -89,7 +88,7 @@ class MarriageServiceTest {
 
     @Test
     void adminCanDivorcePairByMentions() {
-        when(settingsService.isUserAdmin(-100L, 1L)).thenReturn(true);
+        when(chatAdminService.isAdmin(-100L, 1L)).thenReturn(true);
         Marriage marriage = activeMarriage();
         when(marriageRepo.findActiveByUser("-100", "1")).thenReturn(List.of());
         when(marriageRepo.findActivePair("-100", "2", "3")).thenReturn(Optional.of(marriage));
@@ -154,3 +153,4 @@ class MarriageServiceTest {
                 .build();
     }
 }
+

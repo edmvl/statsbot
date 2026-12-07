@@ -64,7 +64,8 @@ if (update.hasInlineQuery()) executeInlineMessage(update);
 
 ## Браки
 
-- `.брак @ник1 @ник2` — только админ чата (бот-админ из `settings` или супер-админ).
+- `.брак @ник1 @ник2` — только админ чата (`ChatAdminService`: супер-админ, админ
+  бота из `settings` или живой creator/administrator Telegram).
   Оба участника должны резолвиться (text_mention, база `users` или `getChat` по @нику).
 - Активный брак хранится в `marriage` (миграция V35): id участников, имена/ники на
   момент брака, `married_at`, `divorced_at`, `created_by`. Один участник — один

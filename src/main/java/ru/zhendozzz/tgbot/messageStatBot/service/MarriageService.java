@@ -14,7 +14,6 @@ import ru.zhendozzz.tgbot.messageStatBot.entity.TgUser;
 import ru.zhendozzz.tgbot.messageStatBot.message_executor.MessageExecutor;
 import ru.zhendozzz.tgbot.messageStatBot.repo.MarriageRepo;
 import ru.zhendozzz.tgbot.messageStatBot.repo.UserRepo;
-import ru.zhendozzz.tgbot.messageStatBot.util.AccessConstants;
 import ru.zhendozzz.tgbot.messageStatBot.util.enums.BotCommands;
 
 import java.nio.file.Files;
@@ -46,18 +45,18 @@ public class MarriageService implements CommandExecutable {
     private final MarriageRepo marriageRepo;
     private final UserRepo userRepo;
     private final MessageExecutor messageExecutor;
-    private final SettingsService settingsService;
+    private final ChatAdminService chatAdminService;
     private final MarriageCertificateService certificateService;
 
     public MarriageService(MarriageRepo marriageRepo,
                            UserRepo userRepo,
                            MessageExecutor messageExecutor,
-                           SettingsService settingsService,
+                           ChatAdminService chatAdminService,
                            MarriageCertificateService certificateService) {
         this.marriageRepo = marriageRepo;
         this.userRepo = userRepo;
         this.messageExecutor = messageExecutor;
-        this.settingsService = settingsService;
+        this.chatAdminService = chatAdminService;
         this.certificateService = certificateService;
     }
 
@@ -250,8 +249,7 @@ public class MarriageService implements CommandExecutable {
         if (Objects.isNull(chatId) || Objects.isNull(userId)) {
             return false;
         }
-        return AccessConstants.SUPER_ADMIN_ID.equals(userId)
-                || settingsService.isUserAdmin(chatId, userId);
+        return chatAdminService.isAdmin(chatId, userId);
     }
 
     private boolean startsWithCommand(String text, String command) {
