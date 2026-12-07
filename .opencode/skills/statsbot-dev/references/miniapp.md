@@ -50,12 +50,10 @@
 | `/app` | `index.html` | всем (меню, админ-блок раскрывается JS) |
 | `/app/chats` | `chats.html` | админ чата / супер |
 | `/app/chat/{chatId}` | `chat.html` | админ чата / супер |
-| `log.filetype/file/file_name` | `V32__log_file_name.sql` | тип, file_id и имя вложения; история показывает иконку/тип/имя |
 | `/app/chat-settings/{chatId}` | `chat-settings.html` | админ чата / супер |
 | `POST /app/chat-settings/{chatId}/leave` | — | **только супер-админ**: комментарий в чат, затем `LeaveChat` |
 | `/app/chat-admins/{chatId}` | `chat-admins.html` | админ чата / супер |
 | `/app/blocked-users` | `blocked-users.html` | **только супер-админ**: глобальная блокировка Mini App |
-| `blocked_user` | `V33__blocked_user.sql` | глобальный блок: `/app/**`, `/api/feedback`, WebSocket дурака |
 | `/app/trips` | `trips.html` («Поездки», фильтры «От»/«До») | всем |
 | `/app/reviews/{userId}` | `driver-reviews.html` | всем |
 | `/app/subscriptions`, `/app/my-subscriptions` | `subscriptions.html`, `my-subscriptions.html` | супер / свои подписки |
@@ -103,6 +101,14 @@ API: `/app/access` (JSON прав для меню), `/api/feedback/users?q=` (п
 Скрипт подключается тегом:
 `<script th:src="@{/js/app-back.js(v=13)}" data-back="/app" defer></script>`
 (`v=13` — версия для сброса кеша; меняй при правках JS).
+
+## Действия чата в настройках
+
+На `/app/chat-settings/{chatId}` под общими переключателями есть блок «Действия»:
+форма из двух полей (`actionName`, `pastForm`) и список добавленных пар с удалением.
+POST — `/app/chat-settings/{chatId}/actions`, удаление —
+`/app/chat-settings/{chatId}/actions/{id}/delete`; права проверяет
+`ChatAdminAuthInterceptor` (`/app/chat-settings/**`).
 
 ## Конвенции страниц
 

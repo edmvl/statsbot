@@ -20,6 +20,7 @@ import ru.zhendozzz.tgbot.messageStatBot.dto.TripViewDto;
 import ru.zhendozzz.tgbot.messageStatBot.entity.TgUser;
 import ru.zhendozzz.tgbot.messageStatBot.entity.BannedUser;
 import ru.zhendozzz.tgbot.messageStatBot.entity.BlockedUser;
+import ru.zhendozzz.tgbot.messageStatBot.entity.ChatAction;
 import ru.zhendozzz.tgbot.messageStatBot.entity.FeedBack;
 import ru.zhendozzz.tgbot.messageStatBot.entity.LogEdit;
 import ru.zhendozzz.tgbot.messageStatBot.entity.Quest;
@@ -69,6 +70,13 @@ class TemplateRenderTest {
     }
 
     private void baseVars(WebContext context) {
+        context.setVariable("settings", Collections.emptyList());
+        context.setVariable("actions", Collections.emptyList());
+        context.setVariable("superAdmin", false);
+        context.setVariable("lastSummaryDate", null);
+        context.setVariable("summaryResult", null);
+        context.setVariable("actionError", null);
+        context.setVariable("leaveError", null);
         context.setVariable("chats", Collections.emptyList());
         context.setVariable("members", Collections.emptyList());
         context.setVariable("messages", Collections.emptyList());
@@ -199,6 +207,28 @@ class TemplateRenderTest {
                 .contains("Сделать сейчас")
                 .contains("Переслать заново")
                 .contains("name=\"force\" value=\"true\"");
+    }
+
+    @Test
+    void rendersChatActionSettings() {
+        TemplateEngine engine = engine();
+        WebContext context = webContext();
+        baseVars(context);
+
+        ChatAction action = new ChatAction();
+        action.setId(7L);
+        action.setChatId("123");
+        action.setActionName("погладить");
+        action.setPastForm("погладил");
+        context.setVariable("actions", List.of(action));
+
+        String html = engine.process("chat-settings", context);
+
+        assertThat(html)
+                .contains(".погладить")
+                .contains("погладил")
+                .contains("/app/chat-settings/123/actions/7/delete")
+                .contains("name=\"actionName\"");
     }
 
     @Test

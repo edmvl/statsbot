@@ -7,9 +7,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import ru.zhendozzz.tgbot.messageStatBot.entity.ChatSettings;
 import ru.zhendozzz.tgbot.messageStatBot.message_executor.MessageExecutor;
 import ru.zhendozzz.tgbot.messageStatBot.repo.ChatSettingsRepo;
+import ru.zhendozzz.tgbot.messageStatBot.service.ChatActionService;
 import ru.zhendozzz.tgbot.messageStatBot.service.CurrentUserService;
 import ru.zhendozzz.tgbot.messageStatBot.service.SummaryService;
 import ru.zhendozzz.tgbot.messageStatBot.util.enums.ChatSettingConstants;
@@ -29,15 +31,18 @@ public class ChatSettingsController {
     private final SummaryService summaryService;
     private final CurrentUserService currentUserService;
     private final MessageExecutor messageExecutor;
+    private final ChatActionService chatActionService;
 
     public ChatSettingsController(ChatSettingsRepo chatSettingsRepo,
                                   SummaryService summaryService,
                                   CurrentUserService currentUserService,
-                                  MessageExecutor messageExecutor) {
+                                  MessageExecutor messageExecutor,
+                                  ChatActionService chatActionService) {
         this.chatSettingsRepo = chatSettingsRepo;
         this.summaryService = summaryService;
         this.currentUserService = currentUserService;
         this.messageExecutor = messageExecutor;
+        this.chatActionService = chatActionService;
     }
 
     @GetMapping("/{chatId}")
@@ -58,6 +63,7 @@ public class ChatSettingsController {
         }
         model.addAttribute("chatId", chatId);
         model.addAttribute("settings", settings);
+        model.addAttribute("actions", chatActionService.findAll(chatId));
         model.addAttribute("superAdmin", currentUserService.isSuperAdmin(request));
         model.addAttribute("lastSummaryDate", summaryService.lastSummaryDate(chatId));
         model.addAttribute("summaryResult", summary);
@@ -96,6 +102,27 @@ public class ChatSettingsController {
 
         response.sendRedirect("/app/chat-settings/" + chatId);
         return "chat-settings";
+    }
+
+    /** Добавить действие чата: .погладить → «Иван погладил Петра». */
+    @PostMapping("/{chatId}/actions")
+    public String addAction(@PathVariable String chatId,
+                            @RequestParam(value = "actionName", required = false) String actionName,
+                            @RequestParam(value = "pastForm", required = false) String pastForm,
+                            RedirectAttributes redirectAttributes) {
+        try {
+            chatActionService.add(chatId, actionName, pastForm);
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("actionError", e.getMessage());
+        }
+        return "redirect:/app/chat-settings/" + chatId;
+    }
+
+    @PostMapping("/{chatId}/actions/{actionId}/delete")
+    public String deleteAction(@PathVariable String chatId,
+                               @PathVariable Long actionId) {
+        chatActionService.delete(chatId, actionId);
+        return "redirect:/app/chat-settings/" + chatId;
     }
 
     /**

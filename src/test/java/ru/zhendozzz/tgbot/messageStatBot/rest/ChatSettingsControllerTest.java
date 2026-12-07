@@ -5,10 +5,12 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.ui.ExtendedModelMap;
+import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 import ru.zhendozzz.tgbot.messageStatBot.entity.ChatSettings;
 import ru.zhendozzz.tgbot.messageStatBot.message_executor.MessageExecutor;
 import ru.zhendozzz.tgbot.messageStatBot.repo.ChatSettingsRepo;
 import ru.zhendozzz.tgbot.messageStatBot.rest.ChatSettingsController.ChatSettingView;
+import ru.zhendozzz.tgbot.messageStatBot.service.ChatActionService;
 import ru.zhendozzz.tgbot.messageStatBot.service.CurrentUserService;
 import ru.zhendozzz.tgbot.messageStatBot.service.SummaryService;
 
@@ -29,14 +31,17 @@ class ChatSettingsControllerTest {
     private final SummaryService summaryService = mock(SummaryService.class);
     private final CurrentUserService currentUserService = mock(CurrentUserService.class);
     private final MessageExecutor messageExecutor = mock(MessageExecutor.class);
+    private final ChatActionService chatActionService = mock(ChatActionService.class);
     private final ChatSettingsController controller =
-            new ChatSettingsController(chatSettingsRepo, summaryService, currentUserService, messageExecutor);
+            new ChatSettingsController(chatSettingsRepo, summaryService, currentUserService,
+                    messageExecutor, chatActionService);
 
     @Test
     @SuppressWarnings("unchecked")
     void hidesInternalSettingsAndShowsSummaryToggle() {
         when(chatSettingsRepo.findFirstByChatIdAndSettingName(anyString(), anyString())).thenReturn(null);
         when(currentUserService.isSuperAdmin(any())).thenReturn(false);
+        when(chatActionService.findAll(anyString())).thenReturn(List.of());
         ExtendedModelMap model = new ExtendedModelMap();
 
         controller.getChatSettings("-100", null, null, new MockHttpServletRequest(), model);
@@ -64,6 +69,15 @@ class ChatSettingsControllerTest {
         assertThat(saved.getAllValues())
                 .extracting(ChatSettings::getSettingName)
                 .doesNotContain("chat_unavailable");
+    }
+
+    @Test
+    void addsAndDeletesChatActions() {
+        controller.addAction("-100", "погладить", "погладил", new RedirectAttributesModelMap());
+        controller.deleteAction("-100", 7L);
+
+        verify(chatActionService).add("-100", "погладить", "погладил");
+        verify(chatActionService).delete("-100", 7L);
     }
 
     @Test

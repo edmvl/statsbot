@@ -170,6 +170,87 @@
             color: var(--muted);
         }
 
+        .actions-box {
+            margin-top: 24px;
+            padding: 16px;
+            background: var(--card-bg);
+            border: 1px solid var(--line-soft);
+            border-radius: 12px;
+        }
+
+        .actions-box h2 {
+            margin: 0 0 6px;
+            font-size: 17px;
+        }
+
+        .action-form {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .action-form input {
+            flex: 1 1 130px;
+            min-width: 0;
+            box-sizing: border-box;
+            padding: 10px 12px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            background: var(--inner-bg);
+            color: var(--text);
+            font-family: inherit;
+            font-size: 14px;
+        }
+
+        .action-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 10px 0;
+            border-bottom: 1px solid var(--line-soft);
+        }
+
+        .action-row:last-child {
+            border-bottom: none;
+        }
+
+        .action-command {
+            font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .action-past {
+            color: var(--muted);
+            font-size: 13px;
+            margin-top: 2px;
+        }
+
+        .action-delete {
+            padding: 8px 12px;
+            border: 1px solid var(--danger);
+            border-radius: 9px;
+            background: transparent;
+            color: var(--danger);
+            font-family: inherit;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .action-error {
+            margin: 10px 0 0;
+            color: var(--danger);
+            font-size: 13px;
+        }
+
+        .action-empty {
+            margin: 12px 0 0;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
         .leave-box {
             margin-top: 28px;
             padding: 16px;
@@ -240,6 +321,39 @@
 
         <button type="submit" class="submit-btn">💾 Сохранить</button>
     </form>
+
+    <!-- Настраиваемые действия: .погладить @ник или ответ на сообщение. -->
+    <div class="actions-box">
+        <h2>Действия</h2>
+        <p class="summary-notice">
+            Добавьте команду и её форму. Например, действие «погладить» и форма «погладил»:
+            <code>.погладить @ник</code> или ответ на сообщение → «Иван погладил Петра».
+        </p>
+        <form class="action-form" method="post"
+              th:action="@{/app/chat-settings/{chatId}/actions(chatId=${chatId})}">
+            <input type="text" name="actionName" maxlength="32" placeholder="погладить" required>
+            <input type="text" name="pastForm" maxlength="100" placeholder="погладил" required>
+            <button type="submit" class="summary-btn">Добавить</button>
+        </form>
+        <p class="action-error" th:if="${actionError != null}" th:text="${actionError}"></p>
+
+        <div th:if="${actions != null and !#lists.isEmpty(actions)}">
+            <div class="action-row" th:each="action : ${actions}">
+                <div>
+                    <div class="action-command" th:text="${'.' + action.actionName}"></div>
+                    <div class="action-past" th:text="${'→ ' + action.pastForm}"></div>
+                </div>
+                <form method="post"
+                      onsubmit="return confirm('Удалить действие?');"
+                      th:action="@{/app/chat-settings/{chatId}/actions/{actionId}/delete(chatId=${chatId}, actionId=${action.id})}">
+                    <button type="submit" class="action-delete">Удалить</button>
+                </form>
+            </div>
+        </div>
+        <p class="action-empty" th:if="${actions == null or #lists.isEmpty(actions)}">
+            Пока нет действий. Добавьте первое — например, «погладить» / «погладил».
+        </p>
+    </div>
 
     <!-- Ручной запуск саммари: только супер-админ, запуск тратит токены DeepSeek. -->
     <div class="summary-box" th:if="${superAdmin}">

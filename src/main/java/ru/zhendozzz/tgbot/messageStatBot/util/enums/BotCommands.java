@@ -43,6 +43,12 @@ public enum BotCommands {
             return false;
         }
         String normalized = text.trim().toLowerCase(Locale.ROOT);
+        // Настраиваемые действия чата (.погладить, .обнять и т.п.) заранее неизвестны,
+        // поэтому пропускаем в обработчики любые команды с точкой: каждый сервис
+        // сам проверит свой префикс.
+        if (normalized.startsWith(".")) {
+            return true;
+        }
         return Stream.concat(
                         Arrays.stream(values()).map(BotCommands::getCommand),
                         Arrays.stream(HoroscopeEnum.values()).map(HoroscopeEnum::getName))
