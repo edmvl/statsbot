@@ -189,7 +189,8 @@ public class GraffitiService {
 
     /** Кнопка под отправленной картинкой: снова открыть граффити в том же чате. */
     private InlineKeyboardMarkup drawButton(String target) {
-        String start = "graffiti_" + ("dm".equals(target) ? "dm" : target);
+        String launch = target.startsWith("-") ? target : "dm";
+        String start = "graffiti_" + launch;
         String url = "https://t.me/" + botName() + "?startapp=" + start;
         InlineKeyboardButton button = new InlineKeyboardButton();
         button.setText("Нарисовать свое граффити");
