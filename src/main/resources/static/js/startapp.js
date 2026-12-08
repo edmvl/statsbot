@@ -69,18 +69,28 @@
             return false;
         }
         var param = startParam();
-        if (!param || param.indexOf('durak_') !== 0) {
+        if (!param) {
             return false;
         }
-        var roomId = param.substring('durak_'.length);
-        if (!roomId || !ensureAuthCookie()) {
+        var url;
+        if (param.indexOf('durak_') === 0) {
+            var roomId = param.substring('durak_'.length);
+            if (!roomId || !ensureAuthCookie()) {
+                return false;
+            }
+            url = '/app/durak?room=' + encodeURIComponent(roomId);
+        } else if (param.indexOf('graffiti_') === 0) {
+            if (!ensureAuthCookie()) {
+                return false;
+            }
+            url = '/app/graffiti';
+        } else {
             return false;
         }
-        var url = '/app/durak?room=' + encodeURIComponent(roomId);
         try {
             var auth = new URLSearchParams(location.search).get('_auth');
             if (auth) {
-                url += '&_auth=' + encodeURIComponent(auth);
+                url += (url.indexOf('?') >= 0 ? '&' : '?') + '_auth=' + encodeURIComponent(auth);
             }
         } catch (e) {
             // ignore

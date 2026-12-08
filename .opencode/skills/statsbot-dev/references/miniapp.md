@@ -9,6 +9,8 @@
    `X-Telegram-Init-Data` или параметра `_auth`.
 4. `TelegramWebAppAuthService.getVerifiedUserId(initData)` проверяет HMAC-SHA256
    (ключ — токен бота) и возвращает id или `null`.
+   `static/js/startapp.js` на главной `/app` редиректит `start_param`:
+   `durak_...` → `/app/durak`, `graffiti_...` → `/app/graffiti`.
 5. `CurrentUserService.idAsString(request)` — id текущего пользователя (или `null`).
 6. `AdminAuthGuard`:
    - `allow(request, response, allowTripChannelAdmins)` — для страниц;
