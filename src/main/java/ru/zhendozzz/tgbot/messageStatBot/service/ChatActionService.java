@@ -69,6 +69,15 @@ public class ChatActionService implements CommandExecutable {
         return actionRepo.findByChatIdOrderByActionNameAsc(chatId);
     }
 
+    /** Есть ли в чате действие с таким именем (для запрета конфликтующих кастомных команд). */
+    public boolean exists(String chatId, String actionName) {
+        if (Objects.isNull(chatId) || Objects.isNull(actionName)) {
+            return false;
+        }
+        return actionRepo.findByChatIdOrderByActionNameAsc(chatId).stream()
+                .anyMatch(action -> actionName.equalsIgnoreCase(action.getActionName()));
+    }
+
     public void add(String chatId, String rawAction, String rawPastForm) {
         if (Objects.isNull(chatId) || chatId.isBlank()) {
             throw new IllegalArgumentException("Не указан чат.");

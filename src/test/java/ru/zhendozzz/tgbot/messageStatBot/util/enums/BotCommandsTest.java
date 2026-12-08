@@ -14,6 +14,8 @@ class BotCommandsTest {
         assertThat(BotCommands.isCommand(".погладить")).isTrue();
         assertThat(BotCommands.isCommand(".брак")).isTrue();
         assertThat(BotCommands.isCommand(".развод")).isTrue();
+        assertThat(BotCommands.isCommand(".команды")).isTrue();
+        assertThat(BotCommands.isCommand(".добавитькоманду")).isTrue();
         assertThat(BotCommands.isCommand("Овен")).isTrue();
         assertThat(BotCommands.isCommand("привет, соседи")).isFalse();
         assertThat(BotCommands.isCommand(null)).isFalse();

@@ -43,6 +43,8 @@ if (update.hasInlineQuery()) executeInlineMessage(update);
 | `.статус` | `UserStatusService` (статус в канале поездок через `getChatMember`) |
 | `.погладить` и др. | `ChatActionService` — настраиваемые действия чата |
 | `.брак`, `.развод` | `MarriageService` — браки, свидетельство A4, топ-3 браков |
+| `.команды` | `CommandsListService` — статические, действия и кастомные команды |
+| `.добавитькоманду` | `CustomCommandService` — кастомная команда за 10 ⭐ |
 
 Новая команда = `BotCommands` + `@Service implements CommandExecutable` (подхватывается
 автоматически) + строка в `HelpService` + тест.
@@ -77,6 +79,21 @@ if (update.hasInlineQuery()) executeInlineMessage(update);
   `divorced_at`, но в топ не попадает.
 - `.топ` и `.неделя` после топа болтунов добавляют топ-3 активных браков:
   «Имя и Имя — N дней» (самые старые сверху).
+
+## Кастомные команды и звёзды
+
+- `.команды` (`CommandsListService`) отдаёт статические команды, действия чата и
+  активные кастомные команды; длинный список режется на части по 3500 символов.
+- `.добавитькоманду имя текст` (`CustomCommandService`) создаёт
+  `custom_command_order` (PENDING) и ссылку на счёт в 10 ⭐ (`createInvoiceLink`,
+  payload `cc:<id>`). Пока счёт не оплачен, имя занято только этим pending-заказом.
+- `pre_checkout_query` маршрутизирует `DefaultProcessor`: payload `cc:` →
+  `CustomCommandService`, остальное → `AdPaymentService`. `AdPaymentService`
+  успешную оплату `cc:` пропускает.
+- После `successful_payment` создаётся `custom_command`, заказ становится PAID;
+  команда доступна **всем** участникам чата, ответ — сохранённый текст.
+- Имена: буквы/цифры/`_`/`-`, до 32, не пересекаются со статическими командами,
+  действиями чата и другими кастомными командами.
 
 ## Клавиатуры
 

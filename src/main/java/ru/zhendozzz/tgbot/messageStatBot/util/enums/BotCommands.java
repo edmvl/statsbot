@@ -9,6 +9,8 @@ import java.util.stream.Stream;
 public enum BotCommands {
 
     START_COMMAND("/start", ""),
+    COMMANDS(".команды", "Показать все доступные команды"),
+    ADD_CUSTOM_COMMAND(".добавитькоманду", "Добавить кастомную команду за 10 звёзд: .добавитькоманду имя текст"),
     GET_CHATTY(".топ", "Топ 10 за день"),
     GET_WEEK_STATS(".неделя", "Статистика за неделю"),
     ADD_WORD(".цензура", "Добавить слово в список удаляемых"),

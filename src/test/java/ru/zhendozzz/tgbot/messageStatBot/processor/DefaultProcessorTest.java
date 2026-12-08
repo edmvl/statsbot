@@ -3,20 +3,26 @@ package ru.zhendozzz.tgbot.messageStatBot.processor;
 import org.junit.jupiter.api.Test;
 import org.telegram.telegrambots.meta.api.objects.Message;
 import org.telegram.telegrambots.meta.api.objects.Update;
+import org.telegram.telegrambots.meta.api.objects.payments.PreCheckoutQuery;
 import ru.zhendozzz.tgbot.messageStatBot.handler.InlineMessageHandler;
 import ru.zhendozzz.tgbot.messageStatBot.handler.MessageHandler;
 import ru.zhendozzz.tgbot.messageStatBot.service.AdPaymentService;
+import ru.zhendozzz.tgbot.messageStatBot.service.CustomCommandService;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class DefaultProcessorTest {
 
     private final MessageHandler messageHandler = mock(MessageHandler.class);
+    private final AdPaymentService adPaymentService = mock(AdPaymentService.class);
+    private final CustomCommandService customCommandService = mock(CustomCommandService.class);
     private final DefaultProcessor processor = new DefaultProcessor(
-            messageHandler, mock(InlineMessageHandler.class), mock(AdPaymentService.class));
+            messageHandler, mock(InlineMessageHandler.class), adPaymentService,
+            customCommandService);
 
     @Test
     void passesEditedMessageToHandler() {
@@ -46,5 +52,33 @@ class DefaultProcessorTest {
         processor.process(new Update());
 
         verify(messageHandler, never()).choose(any());
+    }
+
+    @Test
+    void routesCustomInvoiceToCustomPaymentService() {
+        Update update = new Update();
+        PreCheckoutQuery query = new PreCheckoutQuery();
+        query.setInvoicePayload("cc:42");
+        update.setPreCheckoutQuery(query);
+        when(customCommandService.isCustomPayload("cc:42")).thenReturn(true);
+
+        processor.process(update);
+
+        verify(customCommandService).confirmPreCheckout(query);
+        verify(adPaymentService, never()).confirmPreCheckout(any());
+    }
+
+    @Test
+    void routesAdInvoiceToAdPaymentService() {
+        Update update = new Update();
+        PreCheckoutQuery query = new PreCheckoutQuery();
+        query.setInvoicePayload("ad:42");
+        update.setPreCheckoutQuery(query);
+        when(customCommandService.isCustomPayload("ad:42")).thenReturn(false);
+
+        processor.process(update);
+
+        verify(adPaymentService).confirmPreCheckout(query);
+        verify(customCommandService, never()).confirmPreCheckout(any());
     }
 }

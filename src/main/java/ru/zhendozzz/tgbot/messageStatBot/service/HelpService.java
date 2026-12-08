@@ -30,6 +30,8 @@ public class HelpService implements CommandExecutable {
                 message.append(BotCommands.STICKER.getCommand()).append(" : ").append(BotCommands.STICKER.getExplainer()).append(eof);
                 message.append(BotCommands.MARRIAGE.getCommand()).append(" : ").append(BotCommands.MARRIAGE.getExplainer()).append(eof);
                 message.append(BotCommands.DIVORCE.getCommand()).append(" : ").append(BotCommands.DIVORCE.getExplainer()).append(eof);
+                message.append(BotCommands.COMMANDS.getCommand()).append(" : ").append(BotCommands.COMMANDS.getExplainer()).append(eof);
+                message.append(BotCommands.ADD_CUSTOM_COMMAND.getCommand()).append(" : ").append(BotCommands.ADD_CUSTOM_COMMAND.getExplainer()).append(eof);
                 message.append("Действия (.погладить и др.) : если настроены в настройках чата — укажите @ник или ответьте на сообщение").append(eof);
             } else {
                 message.append("Для начала нажмите кнопку Меню").append(eof);
