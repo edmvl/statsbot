@@ -179,6 +179,13 @@ public interface LogRepo extends JpaRepository<Log, Long> {
             nativeQuery = true)
     List<ChatOptionDto> findGroupChats();
 
+    /** Группы, в которых пользователь писал — для выбора получателя граффити. */
+    @Query(value = "select l.chat_id as chatId, max(l.chat_name) as chatName "
+            + "from log l where l.user_id = :userId and l.chat_id like '-%' "
+            + "group by l.chat_id order by max(l.date_time) desc",
+            nativeQuery = true)
+    List<ChatOptionDto> findGroupChatsByUserId(@Param("userId") String userId);
+
     @Query(value = "select t.chat_id as chatId, "
             + "to_char(t.date_time, 'DD.MM.YYYY HH24:MI') as lastMessage, "
             + "t.text as lastText, "

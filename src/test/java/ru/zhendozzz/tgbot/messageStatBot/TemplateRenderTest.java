@@ -133,6 +133,8 @@ class TemplateRenderTest {
         engine.process("chat-settings", context);
         engine.process("games", context);
         engine.process("durak", context);
+        context.setVariable("chats", List.of());
+        engine.process("graffiti", context);
     }
 
     @Test

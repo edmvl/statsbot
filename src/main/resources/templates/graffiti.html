@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+    <title>Граффити — Урмарский помощник</title>
+    <script th:src="@{/js/telegram-web-app.js}" defer></script>
+    <script th:src="@{/js/app-back.js(v=13)}" data-back="/app/games" defer></script>
+    <link rel="stylesheet" th:href="@{/css/theme.css}">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--page-bg);
+            color: var(--text);
+            padding: 18px 14px 40px;
+            max-width: 680px;
+            margin: 0 auto;
+            min-height: 100vh;
+        }
+        .app-header { margin-bottom: 14px; }
+        .app-header h1 { font-size: 24px; font-weight: 700; letter-spacing: -0.4px; }
+        .app-header p { margin-top: 4px; color: var(--muted); font-size: 13px; }
+        .panel {
+            background: var(--card-bg);
+            border: 1px solid var(--line-soft);
+            border-radius: 16px;
+            padding: 14px;
+            box-shadow: var(--shadow);
+            margin-bottom: 12px;
+        }
+        .palette { display: flex; flex-wrap: wrap; gap: 8px; }
+        .swatch {
+            width: 30px; height: 30px; border-radius: 8px; border: 2px solid transparent;
+            cursor: pointer; padding: 0; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08);
+        }
+        .swatch.active { border-color: var(--text); transform: scale(1.08); }
+        .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+        .control label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+        .control output { color: var(--text); font-weight: 600; }
+        input[type=range] { width: 100%; accent-color: var(--accent, #6d5dfc); }
+        .canvas-wrap { position: relative; }
+        canvas {
+            display: block; width: 100%; aspect-ratio: 1 / 1; background: #fff;
+            border-radius: 18px; touch-action: none; cursor: crosshair;
+            box-shadow: 0 8px 24px rgba(0,0,0,.12);
+        }
+        .canvas-hint {
+            position: absolute; left: 12px; bottom: 10px; color: rgba(0,0,0,.38);
+            font-size: 11px; pointer-events: none;
+        }
+        .actions { display: flex; gap: 8px; margin-top: 12px; }
+        .btn {
+            flex: 1; border: 1px solid var(--line-soft); background: var(--card-bg);
+            color: var(--text); border-radius: 12px; padding: 11px 12px; font: inherit;
+            font-size: 14px; font-weight: 600; cursor: pointer;
+        }
+        .btn:disabled { opacity: .45; cursor: default; }
+        .btn-primary { background: var(--accent, #6d5dfc); color: #fff; border-color: transparent; }
+        .send-row { display: flex; gap: 8px; align-items: stretch; }
+        select {
+            flex: 1; min-width: 0; border: 1px solid var(--line-soft); border-radius: 12px;
+            padding: 10px; background: var(--card-bg); color: var(--text); font: inherit;
+        }
+        .status { min-height: 18px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+        .status.error { color: #dc2626; }
+        .status.ok { color: #15803d; }
+        @media (max-width: 420px) {
+            .controls { grid-template-columns: 1fr; gap: 10px; }
+            .send-row { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+
+<header class="app-header">
+    <h1>🎨 Граффити</h1>
+    <p>Одна мягкая круглая кисть, палитра, толщина и прозрачность. Как в старом ВК.</p>
+</header>
+
+<div class="panel">
+    <div class="palette" id="palette" aria-label="Цвет кисти"></div>
+    <div class="controls">
+        <div class="control">
+            <label for="size">Толщина <output id="sizeValue">24</output></label>
+            <input id="size" type="range" min="4" max="80" value="24" step="1">
+        </div>
+        <div class="control">
+            <label for="opacity">Интенсивность <output id="opacityValue">100%</output></label>
+            <input id="opacity" type="range" min="10" max="100" value="100" step="5">
+        </div>
+    </div>
+</div>
+
+<div class="canvas-wrap">
+    <canvas id="board" width="640" height="640" aria-label="Холст для рисования"></canvas>
+    <span class="canvas-hint">Рисуйте пальцем или мышью</span>
+</div>
+
+<div class="actions">
+    <button class="btn" id="undo" type="button">↶ Отменить</button>
+    <button class="btn" id="clear" type="button">Очистить</button>
+</div>
+
+<div class="panel" style="margin-top:12px;">
+    <div class="send-row">
+        <select id="target" aria-label="Куда отправить">
+            <option value="dm">В личные сообщения</option>
+            <option th:each="chat : ${chats}" th:value="${chat.chatId}"
+                    th:text="${chat.chatName != null and !#strings.isEmpty(chat.chatName) ? chat.chatName : chat.chatId}">
+            </option>
+        </select>
+        <button class="btn btn-primary" id="send" type="button">Отправить</button>
+    </div>
+    <div class="status" id="status" role="status"></div>
+</div>
+
+<script>
+    (function () {
+        'use strict';
+
+        const canvas = document.getElementById('board');
+        const ctx = canvas.getContext('2d', {willReadFrequently: true});
+        const palette = ['#111111', '#6b7280', '#ef4444', '#f97316', '#facc15',
+            '#22c55e', '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899', '#92400e', '#0f766e'];
+        const sizeInput = document.getElementById('size');
+        const opacityInput = document.getElementById('opacity');
+        const sizeValue = document.getElementById('sizeValue');
+        const opacityValue = document.getElementById('opacityValue');
+        const undoButton = document.getElementById('undo');
+        const clearButton = document.getElementById('clear');
+        const sendButton = document.getElementById('send');
+        const targetSelect = document.getElementById('target');
+        const status = document.getElementById('status');
+
+        let color = palette[0];
+        let drawing = false;
+        let lastPoint = null;
+        let history = [];
+        const MAX_HISTORY = 15;
+
+        function whiteCanvas() {
+            ctx.save();
+            ctx.globalAlpha = 1;
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.restore();
+        }
+
+        function pushHistory() {
+            try {
+                history.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+                if (history.length > MAX_HISTORY) history.shift();
+            } catch (e) {
+                // На некоторых WebView getImageData может быть недоступен — рисование важнее.
+            }
+        }
+
+        function point(event) {
+            const rect = canvas.getBoundingClientRect();
+            return {
+                x: (event.clientX - rect.left) * (canvas.width / rect.width),
+                y: (event.clientY - rect.top) * (canvas.height / rect.height)
+            };
+        }
+
+        function brushSettings() {
+            const size = Number(sizeInput.value);
+            ctx.lineWidth = size;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            ctx.globalAlpha = Number(opacityInput.value) / 100;
+            // Лёгкое размытие края — та самая мягкая кисть.
+            ctx.shadowColor = color;
+            ctx.shadowBlur = Math.max(1, size * 0.18);
+        }
+
+        function resetBrush() {
+            ctx.globalAlpha = 1;
+            ctx.shadowBlur = 0;
+            ctx.shadowColor = 'transparent';
+        }
+
+        function strokeTo(p) {
+            if (!lastPoint) {
+                lastPoint = p;
+                return;
+            }
+            brushSettings();
+            ctx.beginPath();
+            ctx.moveTo(lastPoint.x, lastPoint.y);
+            ctx.lineTo(p.x, p.y);
+            ctx.stroke();
+            resetBrush();
+            lastPoint = p;
+        }
+
+        function dot(p) {
+            brushSettings();
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, Math.max(0.6, Number(sizeInput.value) / 2), 0, Math.PI * 2);
+            ctx.fill();
+            resetBrush();
+        }
+
+        canvas.addEventListener('pointerdown', function (event) {
+            event.preventDefault();
+            drawing = true;
+            pushHistory();
+            lastPoint = point(event);
+            dot(lastPoint);
+            canvas.setPointerCapture(event.pointerId);
+        });
+
+        canvas.addEventListener('pointermove', function (event) {
+            if (!drawing) return;
+            event.preventDefault();
+            strokeTo(point(event));
+        });
+
+        function finishStroke(event) {
+            if (!drawing) return;
+            drawing = false;
+            lastPoint = null;
+            if (event && canvas.hasPointerCapture(event.pointerId)) {
+                canvas.releasePointerCapture(event.pointerId);
+            }
+            resetBrush();
+        }
+
+        canvas.addEventListener('pointerup', finishStroke);
+        canvas.addEventListener('pointercancel', finishStroke);
+        canvas.addEventListener('pointerleave', function (event) {
+            if (drawing && event.buttons === 0) finishStroke(event);
+        });
+
+        function buildPalette() {
+            const holder = document.getElementById('palette');
+            palette.forEach(function (hex) {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'swatch' + (hex === color ? ' active' : '');
+                button.style.background = hex;
+                button.title = hex;
+                button.addEventListener('click', function () {
+                    color = hex;
+                    holder.querySelectorAll('.swatch').forEach(function (el) {
+                        el.classList.toggle('active', el === button);
+                    });
+                });
+                holder.appendChild(button);
+            });
+        }
+
+        sizeInput.addEventListener('input', function () {
+            sizeValue.textContent = sizeInput.value;
+        });
+        opacityInput.addEventListener('input', function () {
+            opacityValue.textContent = opacityInput.value + '%';
+        });
+
+        undoButton.addEventListener('click', function () {
+            if (!history.length) return;
+            ctx.putImageData(history.pop(), 0, 0);
+            resetBrush();
+        });
+
+        clearButton.addEventListener('click', function () {
+            pushHistory();
+            whiteCanvas();
+            resetBrush();
+        });
+
+        function setStatus(text, kind) {
+            status.textContent = text || '';
+            status.className = 'status' + (kind ? ' ' + kind : '');
+        }
+
+        function haptic(type) {
+            try {
+                if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.HapticFeedback) {
+                    window.Telegram.WebApp.HapticFeedback.notificationOccurred(type);
+                }
+            } catch (e) {
+                // ignore
+            }
+        }
+
+        sendButton.addEventListener('click', function () {
+            const image = canvas.toDataURL('image/png');
+            const chatId = targetSelect.value;
+            const initData = (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) || '';
+            sendButton.disabled = true;
+            setStatus('Отправляю…');
+            fetch('/app/graffiti/send', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Telegram-Init-Data': initData
+                },
+                body: JSON.stringify({image: image, chatId: chatId})
+            }).then(function (response) {
+                return response.json().catch(function () { return {}; }).then(function (data) {
+                    return {ok: response.ok, data: data};
+                });
+            }).then(function (result) {
+                if (result.ok) {
+                    setStatus(chatId === 'dm' ? 'Отправлено в личные сообщения' : 'Отправлено в чат', 'ok');
+                    haptic('success');
+                } else {
+                    setStatus(result.data.error || 'Не удалось отправить', 'error');
+                    haptic('error');
+                }
+            }).catch(function () {
+                setStatus('Нет связи с сервером', 'error');
+                haptic('error');
+            }).finally(function () {
+                sendButton.disabled = false;
+            });
+        });
+
+        buildPalette();
+        whiteCanvas();
+        try {
+            if (window.Telegram && window.Telegram.WebApp) {
+                window.Telegram.WebApp.ready();
+                window.Telegram.WebApp.expand();
+            }
+        } catch (e) {
+            // ignore
+        }
+    }());
+</script>
+</body>
+</html>
