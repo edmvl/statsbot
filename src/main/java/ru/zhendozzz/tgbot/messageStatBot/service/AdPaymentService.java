@@ -42,8 +42,9 @@ public class AdPaymentService implements NeedProcessMessage {
         }
         SuccessfulPayment payment = message.getSuccessfulPayment();
         if (Objects.nonNull(payment.getInvoicePayload())
-                && payment.getInvoicePayload().startsWith(CustomCommandService.PAYLOAD_PREFIX)) {
-            // Это оплата кастомной команды, её обрабатывает CustomCommandService.
+                && (payment.getInvoicePayload().startsWith(CustomCommandService.PAYLOAD_PREFIX)
+                    || payment.getInvoicePayload().startsWith(DeleteMyMessagesService.PAYLOAD_PREFIX))) {
+            // Это оплата кастомной команды или удаления сообщений, её обрабатывают их сервисы.
             return;
         }
         try {

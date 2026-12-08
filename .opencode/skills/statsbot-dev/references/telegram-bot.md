@@ -41,7 +41,7 @@ if (update.hasInlineQuery()) executeInlineMessage(update);
 | `.брак`, `.развод` | `MarriageService` — браки, свидетельство A4, топ-3 браков |
 | `.команды` | `CommandsListService` — статические, действия и свои кастомные; админские скрыты |
 | `.добавитькоманду` | `CustomCommandService` — 10 ⭐, супер-админу бесплатно |
-| `.удалитьмои` | `DeleteMyMessagesService` — удалить свои сообщения в чате |
+| `.удалитьмои` | `DeleteMyMessagesService` — удалить свои сообщения (10 ⭐, админам бесплатно) |
 
 Новая команда = `BotCommands` + `@Service implements CommandExecutable` (подхватывается
 автоматически) + строка в `HelpService` + тест.
@@ -108,7 +108,12 @@ if (update.hasInlineQuery()) executeInlineMessage(update);
 ## Удаление своих сообщений
 
 - `.удалитьмои` (`DeleteMyMessagesService`) спрашивает подтверждение inline-кнопками.
-- После «Да» бот берёт `message_id` пользователя из `log` (без `deleted`, не bot),
+- Обычному пользователю — 10 ⭐; супер-админ и админы чата (`ChatAdminService`)
+  удаляют бесплатно.
+- После «Да» админ сразу запускает удаление, обычный пользователь получает счёт
+  (`delete_my_messages_order`, payload `dm:<id>`, 10 ⭐). После `successful_payment`
+  заказ становится PAID и удаление стартует.
+- Бот берёт `message_id` пользователя из `log` (без `deleted`, не bot),
   удаляет в фоне по одному с паузой 60 мс, успешные помечает `deleted=true`.
 - Итог: сколько удалено и сколько не удалось (старые сообщения/нет права
   `can_delete_messages`). Команда сама тоже удаляется и помечается, чтобы не считаться

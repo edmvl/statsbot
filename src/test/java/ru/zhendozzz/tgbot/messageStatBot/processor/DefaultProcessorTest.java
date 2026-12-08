@@ -72,6 +72,21 @@ class DefaultProcessorTest {
     }
 
     @Test
+    void routesDeleteInvoiceToDeleteService() {
+        Update update = new Update();
+        PreCheckoutQuery query = new PreCheckoutQuery();
+        query.setInvoicePayload("dm:42");
+        update.setPreCheckoutQuery(query);
+        when(deleteMyMessagesService.isDeletePayload("dm:42")).thenReturn(true);
+
+        processor.process(update);
+
+        verify(deleteMyMessagesService).confirmPreCheckout(query);
+        verify(customCommandService, never()).confirmPreCheckout(any());
+        verify(adPaymentService, never()).confirmPreCheckout(any());
+    }
+
+    @Test
     void routesCustomInvoiceToCustomPaymentService() {
         Update update = new Update();
         PreCheckoutQuery query = new PreCheckoutQuery();

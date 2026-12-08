@@ -39,7 +39,9 @@ public class DefaultProcessor implements Processor {
     @Override
     public void executePreCheckoutQuery(Update update) {
         String payload = update.getPreCheckoutQuery().getInvoicePayload();
-        if (customCommandService.isCustomPayload(payload)) {
+        if (deleteMyMessagesService.isDeletePayload(payload)) {
+            deleteMyMessagesService.confirmPreCheckout(update.getPreCheckoutQuery());
+        } else if (customCommandService.isCustomPayload(payload)) {
             customCommandService.confirmPreCheckout(update.getPreCheckoutQuery());
         } else {
             adPaymentService.confirmPreCheckout(update.getPreCheckoutQuery());
