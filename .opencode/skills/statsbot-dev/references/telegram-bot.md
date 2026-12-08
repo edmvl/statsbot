@@ -32,21 +32,27 @@ if (update.hasInlineQuery()) executeInlineMessage(update);
 | `/start` | `HelpService` (справка; новые команды добавлять сюда же) |
 | `.топ`, `.неделя`, `.дни` | `StatsService` |
 | `.цензура` | `WordsFilterService` |
-| `/reg` | `ChallengeService` |
-| `.поездки` | `TripService` (web_app-кнопка на `/app/trips`) |
 | `.запомнить`, `.забыть` | `RemindService` |
 | `.викторина` | `QuizService` |
-| `.связь` | `FeedbackService` |
-| `.следить` | `InterestedService` |
+| `.бан` | `BanCommandService` |
 | `.предсказание` | `PredictionService` |
 | `.статус` | `UserStatusService` (статус в канале поездок через `getChatMember`) |
 | `.погладить` и др. | `ChatActionService` — настраиваемые действия чата |
 | `.брак`, `.развод` | `MarriageService` — браки, свидетельство A4, топ-3 браков |
-| `.команды` | `CommandsListService` — статические, действия и кастомные команды |
-| `.добавитькоманду` | `CustomCommandService` — кастомная команда за 10 ⭐ |
+| `.команды` | `CommandsListService` — статические, действия и свои кастомные; админские скрыты |
+| `.добавитькоманду` | `CustomCommandService` — 10 ⭐, супер-админу бесплатно |
 
 Новая команда = `BotCommands` + `@Service implements CommandExecutable` (подхватывается
 автоматически) + строка в `HelpService` + тест.
+
+## Розыгрыши
+
+- Запуск — из Mini App (`/app/challenges/start`); `ChallengeService.start` отправляет
+  сообщение с inline-кнопкой «Участвовать» (`callback_data = challenge_reg:<id>`).
+- Нажатие обрабатывает `ChallengeService.handleCallback`, регистрирует пользователя и
+  отвечает через `answerCallbackQuery(..., showAlert=true)` — всплывающее
+  «Вы зарегистрированы» / «Вы уже зарегистрированы».
+- Команда `/reg` больше не используется.
 
 ## Действия чата
 

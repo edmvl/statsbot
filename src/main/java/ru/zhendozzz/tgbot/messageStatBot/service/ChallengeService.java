@@ -1,25 +1,27 @@
 package ru.zhendozzz.tgbot.messageStatBot.service;
 
-import org.telegram.telegrambots.meta.api.objects.Update;
-import ru.zhendozzz.tgbot.messageStatBot.dto.MessageDTO;
+import org.telegram.telegrambots.meta.api.objects.CallbackQuery;
 import ru.zhendozzz.tgbot.messageStatBot.entity.Challenge;
 import ru.zhendozzz.tgbot.messageStatBot.entity.ChallengeReg;
 import ru.zhendozzz.tgbot.messageStatBot.message_executor.MessageExecutor;
 import ru.zhendozzz.tgbot.messageStatBot.repo.ChallengeRegRepo;
 import ru.zhendozzz.tgbot.messageStatBot.repo.ChallengeRepo;
 import ru.zhendozzz.tgbot.messageStatBot.repo.LogRepo;
-import ru.zhendozzz.tgbot.messageStatBot.util.enums.BotCommands;
 import org.springframework.stereotype.Service;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.objects.MessageEntity;
 import org.telegram.telegrambots.meta.api.objects.User;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKeyboardButton;
 
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 
 @Service
-public class ChallengeService implements CommandExecutable {
+public class ChallengeService {
+
+    private static final String CALLBACK_PREFIX = "challenge_reg:";
 
     private final ChallengeRepo challengeRepo;
     private final ChallengeRegRepo challengeRegRepo;
@@ -51,29 +53,81 @@ public class ChallengeService implements CommandExecutable {
         challenge.setFinished(false);
         Challenge saved = challengeRepo.save(challenge);
 
-        messageExecutor.sendMessage(
-                chatId,
-                description + " запущен, для регистрации введите " + BotCommands.CHALLANGE_REGISTRATION.getCommand() + saved.getId(),
-                messageId
-        );
+        SendMessage sendMessage = new SendMessage();
+        sendMessage.setChatId(chatId);
+        sendMessage.setText(description + " запущен.\n"
+                + "Нажмите кнопку «Участвовать», чтобы зарегистрироваться.");
+        sendMessage.setReplyMarkup(participationKeyboard(saved.getId()));
+        messageExecutor.sendMessage(sendMessage);
         if (Objects.nonNull(messageId)) {
             messageExecutor.deleteMessage(Long.valueOf(chatId), messageId);
         }
     }
 
-    public void reg(String challengeId, Long userId, String userName, Integer messageId, Long chatId) {
-        ChallengeReg existed = challengeRegRepo.findByChallengeIdAndAndUserId(Long.valueOf(challengeId), userId.toString());
-        if (Objects.nonNull(existed)) {
-            messageExecutor.sendMessage(chatId, "Вы уже зарегистрированы", messageId);
+    /** Нажатие кнопки «Участвовать»: регистрируем и показываем всплывающий ответ. */
+    public void handleCallback(CallbackQuery query) {
+        if (Objects.isNull(query)) {
             return;
         }
+        String data = query.getData();
+        if (Objects.isNull(data) || !data.startsWith(CALLBACK_PREFIX)) {
+            messageExecutor.answerCallbackQuery(query.getId(), "Кнопка устарела", true);
+            return;
+        }
+        Long challengeId;
+        try {
+            challengeId = Long.valueOf(data.substring(CALLBACK_PREFIX.length()));
+        } catch (NumberFormatException e) {
+            messageExecutor.answerCallbackQuery(query.getId(), "Кнопка устарела", true);
+            return;
+        }
+        Challenge challenge = challengeRepo.findById(challengeId).orElse(null);
+        if (Objects.isNull(challenge)
+                || Boolean.TRUE.equals(challenge.getFinished())
+                || (Objects.nonNull(challenge.getDateTimeEnd())
+                    && !challenge.getDateTimeEnd().isAfter(LocalDateTime.now()))) {
+            messageExecutor.answerCallbackQuery(query.getId(), "Розыгрыш уже завершён", true);
+            return;
+        }
+        User from = query.getFrom();
+        if (Objects.isNull(from) || Objects.isNull(from.getId())) {
+            messageExecutor.answerCallbackQuery(query.getId(), "Не удалось определить пользователя", true);
+            return;
+        }
+        boolean added = register(challengeId, from.getId(), userName(from));
+        messageExecutor.answerCallbackQuery(query.getId(),
+                added ? "Вы зарегистрированы" : "Вы уже зарегистрированы", true);
+    }
+
+    private boolean register(Long challengeId, Long userId, String userName) {
+        ChallengeReg existed = challengeRegRepo.findByChallengeIdAndAndUserId(challengeId, userId.toString());
+        if (Objects.nonNull(existed)) {
+            return false;
+        }
         ChallengeReg challengeReg = new ChallengeReg();
-        challengeReg.setChallengeId(Long.parseLong(challengeId));
+        challengeReg.setChallengeId(challengeId);
         challengeReg.setUserId(userId.toString());
         challengeReg.setUserName(userName);
-        challengeReg.setUserName(userName);
         challengeRegRepo.save(challengeReg);
-        messageExecutor.sendMessage(chatId, "Вы зарегистрированы", messageId);
+        return true;
+    }
+
+    private InlineKeyboardMarkup participationKeyboard(Long challengeId) {
+        InlineKeyboardButton button = new InlineKeyboardButton();
+        button.setText("Участвовать");
+        button.setCallbackData(CALLBACK_PREFIX + challengeId);
+        InlineKeyboardMarkup markup = new InlineKeyboardMarkup();
+        markup.setKeyboard(List.of(List.of(button)));
+        return markup;
+    }
+
+    private String userName(User user) {
+        String first = Objects.toString(user.getFirstName(), "").trim();
+        String last = Objects.toString(user.getLastName(), "").trim();
+        if (!first.isEmpty() || !last.isEmpty()) {
+            return (first + " " + last).trim();
+        }
+        return Objects.toString(user.getUserName(), "").trim();
     }
 
     public void finish(String chatId) {
@@ -113,15 +167,5 @@ public class ChallengeService implements CommandExecutable {
         // Только чаты с незавершёнными челленджами: findAll() раз в минуту тянул всю таблицу,
         // которая растёт вместе с историей челленджей.
         challengeRepo.findDistinctChatIdsByFinishedFalse().forEach(this::finish);
-    }
-
-    @Override
-    public void executeCommand(MessageDTO messageDTO, Update update) {
-        if (messageDTO.getUserText().startsWith(BotCommands.CHALLANGE_REGISTRATION.getCommand())) {
-            String[] s = messageDTO.getUserText().split(BotCommands.CHALLANGE_REGISTRATION.getCommand());
-            if (s.length >= 1) {
-                reg(s[1], messageDTO.getUserId(), messageDTO.getUserName(), messageDTO.getMessageId(), messageDTO.getChatId());
-            }
-        }
     }
 }

@@ -12,6 +12,7 @@ import ru.zhendozzz.tgbot.messageStatBot.entity.CustomCommandOrder;
 import ru.zhendozzz.tgbot.messageStatBot.message_executor.MessageExecutor;
 import ru.zhendozzz.tgbot.messageStatBot.repo.CustomCommandOrderRepo;
 import ru.zhendozzz.tgbot.messageStatBot.repo.CustomCommandRepo;
+import ru.zhendozzz.tgbot.messageStatBot.util.AccessConstants;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -19,6 +20,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
@@ -103,6 +105,24 @@ class CustomCommandServiceTest {
         assertThat(order.getStatus()).isEqualTo(CustomCommandOrder.STATUS_PAID);
         assertThat(order.getChargeId()).isEqualTo("charge");
         verify(messageExecutor).sendMessage(eq("-100"), contains("добавлена"));
+    }
+
+    @Test
+    void superAdminCreatesCommandForFree() {
+        when(orderRepo.findFirstByChatIdAndCommandNameIgnoreCaseAndStatusOrderByIdDesc(
+                "-100", "привет", CustomCommandOrder.STATUS_PENDING)).thenReturn(Optional.empty());
+
+        service.executeCommand(
+                dto(".добавитькоманду привет Привет, мир!", AccessConstants.SUPER_ADMIN_ID),
+                mock(Update.class));
+
+        verify(orderRepo, never()).save(any());
+        verify(messageExecutor, never()).createInvoiceLink(anyString(), anyString(), anyString(), anyInt());
+        ArgumentCaptor<CustomCommand> saved = ArgumentCaptor.forClass(CustomCommand.class);
+        verify(commandRepo).save(saved.capture());
+        assertThat(saved.getValue().getCreatedBy())
+                .isEqualTo(String.valueOf(AccessConstants.SUPER_ADMIN_ID));
+        verify(messageExecutor).sendMessage(eq(-100L), contains("бесплатно"), eq(10));
     }
 
     @Test

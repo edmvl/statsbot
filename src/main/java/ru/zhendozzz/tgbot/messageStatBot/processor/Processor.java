@@ -19,6 +19,14 @@ public interface Processor {
         if (update.hasInlineQuery()) {
             executeInlineMessage(update);
         }
+
+        if (update.hasCallbackQuery()) {
+            executeCallbackQuery(update);
+        }
+    }
+
+    /** Нажатие inline-кнопки. По умолчанию ничего не делаем. */
+    default void executeCallbackQuery(Update update) {
     }
 
     /**

@@ -13,6 +13,7 @@ import ru.zhendozzz.tgbot.messageStatBot.entity.CustomCommandOrder;
 import ru.zhendozzz.tgbot.messageStatBot.message_executor.MessageExecutor;
 import ru.zhendozzz.tgbot.messageStatBot.repo.CustomCommandOrderRepo;
 import ru.zhendozzz.tgbot.messageStatBot.repo.CustomCommandRepo;
+import ru.zhendozzz.tgbot.messageStatBot.util.AccessConstants;
 import ru.zhendozzz.tgbot.messageStatBot.util.enums.BotCommands;
 
 import java.time.LocalDateTime;
@@ -101,14 +102,41 @@ public class CustomCommandService implements CommandExecutable, NeedProcessMessa
             String name = normalizeName(rawName);
             validateResponse(response);
             validateAvailable(String.valueOf(messageDTO.getChatId()), name);
-            createOrderAndInvoice(messageDTO, name, response);
+            if (AccessConstants.SUPER_ADMIN_ID.equals(messageDTO.getUserId())) {
+                createFreeCommand(messageDTO, name, response);
+            } else {
+                createOrderAndInvoice(messageDTO, name, response);
+            }
         } catch (IllegalArgumentException e) {
             messageExecutor.sendMessage(messageDTO.getChatId(), e.getMessage(), messageDTO.getMessageId());
         } catch (Exception e) {
-            log.error("Не удалось создать кастомную команду: {}", e.getMessage());
+            log.error("Не удалось добавить кастомную команду: {}", e.getMessage());
             messageExecutor.sendMessage(messageDTO.getChatId(),
-                    "Не удалось создать счёт. Попробуйте позже.", messageDTO.getMessageId());
+                    "Не удалось добавить команду. Попробуйте позже.", messageDTO.getMessageId());
         }
+    }
+
+    private void createFreeCommand(MessageDTO messageDTO, String name, String response) {
+        String chatId = String.valueOf(messageDTO.getChatId());
+        Optional<CustomCommandOrder> pending = orderRepo
+                .findFirstByChatIdAndCommandNameIgnoreCaseAndStatusOrderByIdDesc(
+                        chatId, name, CustomCommandOrder.STATUS_PENDING);
+        if (pending.isPresent()) {
+            messageExecutor.sendMessage(messageDTO.getChatId(),
+                    "Команда ." + name + " уже ожидает оплаты.", messageDTO.getMessageId());
+            return;
+        }
+        CustomCommand command = new CustomCommand();
+        command.setChatId(chatId);
+        command.setCommandName(name);
+        command.setResponseText(response);
+        command.setCreatedBy(String.valueOf(messageDTO.getUserId()));
+        command.setCreatedAt(LocalDateTime.now());
+        commandRepo.save(command);
+        messageExecutor.sendMessage(messageDTO.getChatId(),
+                "✅ Команда ." + name + " добавлена бесплатно (супер-админ).\n"
+                        + "Вызвать можете только вы: ." + name,
+                messageDTO.getMessageId());
     }
 
     private void createOrderAndInvoice(MessageDTO messageDTO, String name, String response) {

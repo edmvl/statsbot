@@ -8,6 +8,7 @@ import org.telegram.telegrambots.meta.api.methods.groupadministration.RestrictCh
 import org.telegram.telegrambots.meta.api.methods.groupadministration.SetChatStickerSet;
 import org.telegram.telegrambots.meta.api.methods.groupadministration.UnbanChatMember;
 import org.telegram.telegrambots.meta.api.methods.AnswerPreCheckoutQuery;
+import org.telegram.telegrambots.meta.api.methods.AnswerCallbackQuery;
 import org.telegram.telegrambots.meta.api.methods.invoices.CreateInvoiceLink;
 import org.telegram.telegrambots.meta.api.methods.send.SendDocument;
 import org.telegram.telegrambots.meta.api.methods.send.SendMediaGroup;
@@ -307,6 +308,19 @@ public class MessageExecutorImpl implements MessageExecutor {
             tgBot.execute(answer);
         } catch (TelegramApiException e) {
             log.error("Не удалось ответить на pre_checkout_query {}: {}", queryId, e.getMessage());
+        }
+    }
+
+    @Override
+    public void answerCallbackQuery(String callbackQueryId, String text, boolean showAlert) {
+        AnswerCallbackQuery answer = new AnswerCallbackQuery();
+        answer.setCallbackQueryId(callbackQueryId);
+        answer.setText(text);
+        answer.setShowAlert(showAlert);
+        try {
+            tgBot.execute(answer);
+        } catch (TelegramApiException e) {
+            log.error("Не удалось ответить на callback_query {}: {}", callbackQueryId, e.getMessage());
         }
     }
 

@@ -38,6 +38,9 @@ public interface MessageExecutor {
     /** Подтверждает предоплату (нужно успеть в течение 10 секунд). */
     void answerPreCheckoutQuery(String queryId, boolean ok, String errorMessage);
 
+    /** Всплывающий ответ на нажатие inline-кнопки. */
+    void answerCallbackQuery(String callbackQueryId, String text, boolean showAlert);
+
     Integer sendMessage(Long chatId, String text, Integer replyMessageId);
 
     Integer sendMessageWithoutPreview(String chatId, String text);

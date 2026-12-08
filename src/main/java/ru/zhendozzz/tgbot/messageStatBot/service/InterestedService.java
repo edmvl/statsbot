@@ -8,7 +8,6 @@ import ru.zhendozzz.tgbot.messageStatBot.dto.SubscriptionGroupDto;
 import ru.zhendozzz.tgbot.messageStatBot.entity.Interested;
 import ru.zhendozzz.tgbot.messageStatBot.message_executor.MessageExecutor;
 import ru.zhendozzz.tgbot.messageStatBot.repo.InterestedRepo;
-import ru.zhendozzz.tgbot.messageStatBot.util.enums.BotCommands;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -18,7 +17,7 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Service
-public class InterestedService implements CommandExecutable, NeedProcessMessage {
+public class InterestedService implements NeedProcessMessage {
 
     private final MessageExecutor messageExecutor;
     private final InterestedRepo interestedRepo;
@@ -131,14 +130,6 @@ public class InterestedService implements CommandExecutable, NeedProcessMessage 
             return List.of();
         }
         return interestedRepo.findAllWithUsersByUserId(userId.trim());
-    }
-
-    @Override
-    public void executeCommand(MessageDTO messageDTO, Update update) {
-        if (messageDTO.getUserText().startsWith(BotCommands.INTERESTED.getCommand())) {
-            String interestedId = messageDTO.getUserText().replaceFirst(BotCommands.INTERESTED.getCommand() + " ", "").trim();
-            subscribe(String.valueOf(messageDTO.getUserId()), String.valueOf(messageDTO.getChatId()), interestedId);
-        }
     }
 
     @Override

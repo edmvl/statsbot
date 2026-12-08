@@ -2,10 +2,8 @@ package ru.zhendozzz.tgbot.messageStatBot.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
-import org.telegram.telegrambots.meta.api.objects.Update;
 import lombok.extern.slf4j.Slf4j;
 import ru.zhendozzz.tgbot.messageStatBot.dto.ChatMemberViewDto;
-import ru.zhendozzz.tgbot.messageStatBot.dto.MessageDTO;
 import ru.zhendozzz.tgbot.messageStatBot.entity.BannedUser;
 import ru.zhendozzz.tgbot.messageStatBot.entity.FeedBack;
 import ru.zhendozzz.tgbot.messageStatBot.entity.FeedBackChat;
@@ -15,7 +13,6 @@ import ru.zhendozzz.tgbot.messageStatBot.repo.FeedBackChatRepo;
 import ru.zhendozzz.tgbot.messageStatBot.repo.FeedBackRepo;
 import ru.zhendozzz.tgbot.messageStatBot.repo.LogRepo;
 import ru.zhendozzz.tgbot.messageStatBot.util.KeyboardUtils;
-import ru.zhendozzz.tgbot.messageStatBot.util.enums.BotCommands;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -23,7 +20,7 @@ import java.util.Objects;
 
 @Service
 @Slf4j
-public class FeedbackService implements CommandExecutable {
+public class FeedbackService {
 
     /** Ссылка на обращение: её получают админы и забаненные пользователи. */
     public static final String FEEDBACK_URL = "https://api.zhendozzz.ru/app/feedback-chat/";
@@ -336,17 +333,5 @@ public class FeedbackService implements CommandExecutable {
 
     private boolean isBlank(String value) {
         return Objects.isNull(value) || value.trim().isEmpty();
-    }
-
-    @Override
-    public void executeCommand(MessageDTO messageDTO, Update update) {
-        if (messageDTO.getUserText().startsWith(BotCommands.FEEDBACK.getCommand())) {
-            messageExecutor.deleteMessage(messageDTO.getChatId(), messageDTO.getMessageId());
-            messageExecutor.sendMessage(KeyboardUtils.getKeyboardMessage(
-                    "Связаться с администратором",
-                    "Сообщить о проблеме или нарушении",
-                    "https://api.zhendozzz.ru/app/feedback",
-                    messageDTO.getChatId()));
-        }
     }
 }

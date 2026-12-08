@@ -10,9 +10,11 @@ import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 @Service
 public class HelpService implements CommandExecutable {
     private final MessageExecutor messageExecutor;
+    private final ChatAdminService chatAdminService;
 
-    public HelpService(MessageExecutor messageExecutor) {
+    public HelpService(MessageExecutor messageExecutor, ChatAdminService chatAdminService) {
         this.messageExecutor = messageExecutor;
+        this.chatAdminService = chatAdminService;
     }
 
     @Override
@@ -22,13 +24,18 @@ public class HelpService implements CommandExecutable {
             StringBuilder message = new StringBuilder();
             if (messageDTO.getChatId() < 0) {
                 messageExecutor.deleteMessage(messageDTO.getChatId(), messageDTO.getMessageId());
+                boolean admin = chatAdminService.isAdmin(messageDTO.getChatId(), messageDTO.getUserId());
                 message.append("Привет, вот что я пока умею:").append(eof);
                 message.append(BotCommands.REMINDER.getCommand()).append(" : ").append(BotCommands.REMINDER.getExplainer()).append(eof);
                 message.append(BotCommands.REMOVE_REMINDER.getCommand()).append(" : ").append(BotCommands.REMOVE_REMINDER.getExplainer()).append(eof);
-                message.append(BotCommands.QUIZ.getCommand()).append(" : ").append(BotCommands.QUIZ.getExplainer()).append(eof);
+                if (admin) {
+                    message.append(BotCommands.QUIZ.getCommand()).append(" : ").append(BotCommands.QUIZ.getExplainer()).append(eof);
+                }
                 message.append(BotCommands.STATUS.getCommand()).append(" : ").append(BotCommands.STATUS.getExplainer()).append(eof);
-                message.append(BotCommands.STICKER.getCommand()).append(" : ").append(BotCommands.STICKER.getExplainer()).append(eof);
-                message.append(BotCommands.MARRIAGE.getCommand()).append(" : ").append(BotCommands.MARRIAGE.getExplainer()).append(eof);
+                if (admin) {
+                    message.append(BotCommands.STICKER.getCommand()).append(" : ").append(BotCommands.STICKER.getExplainer()).append(eof);
+                    message.append(BotCommands.MARRIAGE.getCommand()).append(" : ").append(BotCommands.MARRIAGE.getExplainer()).append(eof);
+                }
                 message.append(BotCommands.DIVORCE.getCommand()).append(" : ").append(BotCommands.DIVORCE.getExplainer()).append(eof);
                 message.append(BotCommands.COMMANDS.getCommand()).append(" : ").append(BotCommands.COMMANDS.getExplainer()).append(eof);
                 message.append(BotCommands.ADD_CUSTOM_COMMAND.getCommand()).append(" : ").append(BotCommands.ADD_CUSTOM_COMMAND.getExplainer()).append(eof);

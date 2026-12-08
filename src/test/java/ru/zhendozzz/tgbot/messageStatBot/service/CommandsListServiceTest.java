@@ -22,8 +22,9 @@ class CommandsListServiceTest {
     private final MessageExecutor messageExecutor = mock(MessageExecutor.class);
     private final ChatActionService chatActionService = mock(ChatActionService.class);
     private final CustomCommandService customCommandService = mock(CustomCommandService.class);
+    private final ChatAdminService chatAdminService = mock(ChatAdminService.class);
     private final CommandsListService service =
-            new CommandsListService(messageExecutor, chatActionService, customCommandService);
+            new CommandsListService(messageExecutor, chatActionService, customCommandService, chatAdminService);
 
     @Test
     void listsStaticActionsAndPaidCommands() {
@@ -47,7 +48,19 @@ class CommandsListServiceTest {
                 .contains(".топ")
                 .contains(".погладить — погладил")
                 .contains(".привет");
+        assertThat(all).doesNotContain(".бан");
         verify(messageExecutor).deleteMessage(-100L, 10);
+    }
+
+    @Test
+    void showsAdminCommandsOnlyToAdmin() {
+        when(chatAdminService.isAdmin(-100L, 1L)).thenReturn(true);
+
+        service.executeCommand(dto(".команды"), mock(Update.class));
+
+        ArgumentCaptor<String> messages = ArgumentCaptor.forClass(String.class);
+        verify(messageExecutor, atLeastOnce()).sendMessage(eq(-100L), messages.capture());
+        assertThat(String.join("\n", messages.getAllValues())).contains(".бан");
     }
 
     private MessageDTO dto(String text) {
