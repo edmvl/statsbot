@@ -47,6 +47,9 @@ public interface MessageExecutor {
 
     void deleteMessage(Long chatId, Integer messageId);
 
+    /** Удаляет сообщение и сообщает, принял ли Telegram запрос. */
+    boolean deleteMessageAndCheck(Long chatId, Integer messageId);
+
     /** Вывести бота из чата (LeaveChat). */
     void leaveChat(Long chatId);
 

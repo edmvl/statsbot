@@ -350,13 +350,20 @@ public class MessageExecutorImpl implements MessageExecutor {
 
     @Override
     public void deleteMessage(Long chatId, Integer messageId) {
+        deleteMessageAndCheck(chatId, messageId);
+    }
+
+    @Override
+    public boolean deleteMessageAndCheck(Long chatId, Integer messageId) {
         DeleteMessage deleteMessage = new DeleteMessage();
         deleteMessage.setChatId(chatId);
         deleteMessage.setMessageId(messageId);
         try {
             tgBot.execute(deleteMessage);
+            return true;
         } catch (TelegramApiException e) {
             log.error("{}", e.getMessage());
+            return false;
         }
     }
 

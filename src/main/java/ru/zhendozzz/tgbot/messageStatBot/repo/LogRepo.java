@@ -13,9 +13,11 @@ import ru.zhendozzz.tgbot.messageStatBot.entity.Log;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -136,6 +138,22 @@ public interface LogRepo extends JpaRepository<Log, Long> {
     List<Log> findForSummary(@Param("chatId") String chatId,
                              @Param("from") LocalDateTime from,
                              @Param("to") LocalDateTime to);
+
+    /** id сообщений пользователя в чате, которые бот ещё не помечал удалёнными. */
+    @Query("select distinct l.messageId from Log l where l.chatId = :chatId and l.userId = :userId "
+            + "and l.messageId is not null and (l.deleted is null or l.deleted = false) "
+            + "and (l.loggerType is null or l.loggerType <> 'bot') order by l.messageId asc")
+    List<Integer> findMessageIdsForDeletion(@Param("chatId") String chatId,
+                                             @Param("userId") String userId);
+
+    /** Помечает успешно удалённые сообщения, чтобы не пытаться удалять их снова. */
+    @Transactional
+    @Modifying
+    @Query("update Log l set l.deleted = true where l.chatId = :chatId "
+            + "and l.userId = :userId and l.messageId in :ids")
+    int markDeleted(@Param("chatId") String chatId,
+                     @Param("userId") String userId,
+                     @Param("ids") Collection<Integer> ids);
 
     /**
      * Сообщения саммари в истории бота за конкретную дату — нужны, чтобы при «переслать
