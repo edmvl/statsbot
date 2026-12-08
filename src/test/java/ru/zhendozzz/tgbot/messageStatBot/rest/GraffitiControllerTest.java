@@ -10,7 +10,6 @@ import ru.zhendozzz.tgbot.messageStatBot.config.AdminAuthGuard;
 import ru.zhendozzz.tgbot.messageStatBot.service.CurrentUserService;
 import ru.zhendozzz.tgbot.messageStatBot.service.GraffitiService;
 
-import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,15 +28,17 @@ class GraffitiControllerTest {
             new GraffitiController(currentUserService, graffitiService, adminAuthGuard);
 
     @Test
-    void pagePutsChatsIntoModel() throws Exception {
+    void pagePutsLaunchTargetIntoModel() throws Exception {
         when(currentUserService.idAsString(any())).thenReturn("1");
-        when(graffitiService.chats("1")).thenReturn(List.of());
+        when(currentUserService.startParam(any())).thenReturn("graffiti_-100");
+        when(graffitiService.chatName("-100")).thenReturn("Чат");
         ExtendedModelMap model = new ExtendedModelMap();
 
         String view = controller.page(new MockHttpServletRequest(), new MockHttpServletResponse(), model);
 
         assertThat(view).isEqualTo("graffiti");
-        assertThat(model.get("chats")).isEqualTo(List.of());
+        assertThat(model.get("launchChatId")).isEqualTo("-100");
+        assertThat(model.get("launchLabel")).isEqualTo("Чат");
     }
 
     @Test
@@ -56,14 +57,25 @@ class GraffitiControllerTest {
         ResponseEntity<Map<String, Object>> response = controller.send(request(), new MockHttpServletRequest());
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        verify(graffitiService).send("data:image/png;base64,abc", "dm", 1L);
+        verify(graffitiService).send("data:image/png;base64,abc", "dm", 1L, null);
+    }
+
+    @Test
+    void sendUsesChatFromSignedStartParam() {
+        when(currentUserService.id(any())).thenReturn(1L);
+        when(currentUserService.startParam(any())).thenReturn("graffiti_-100");
+
+        ResponseEntity<Map<String, Object>> response = controller.send(request(), new MockHttpServletRequest());
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        verify(graffitiService).send("data:image/png;base64,abc", "-100", 1L, null);
     }
 
     @Test
     void sendMapsGraffitiExceptionStatus() {
         when(currentUserService.id(any())).thenReturn(1L);
         org.mockito.Mockito.doThrow(new GraffitiService.GraffitiException(403, "Нет доступа"))
-                .when(graffitiService).send(anyString(), anyString(), any());
+                .when(graffitiService).send(anyString(), anyString(), any(), any());
 
         ResponseEntity<Map<String, Object>> response = controller.send(request(), new MockHttpServletRequest());
 
@@ -74,7 +86,7 @@ class GraffitiControllerTest {
     private GraffitiController.GraffitiSendRequest request() {
         GraffitiController.GraffitiSendRequest request = new GraffitiController.GraffitiSendRequest();
         request.image = "data:image/png;base64,abc";
-        request.chatId = "dm";
         return request;
     }
 }
+

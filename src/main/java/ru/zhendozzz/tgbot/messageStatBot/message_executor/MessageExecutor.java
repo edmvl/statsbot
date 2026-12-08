@@ -25,6 +25,12 @@ public interface MessageExecutor {
     String sendMediaFiles(String chatId, String caption, List<File> files);
 
     /**
+     * То же, но с inline-клавиатурой под медиа (для кнопки «Нарисовать граффити»).
+     */
+    String sendMediaFiles(String chatId, String caption, List<File> files,
+                          org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup replyMarkup);
+
+    /**
      * Создаёт ссылку на счёт для оплаты звёздами Telegram (валюта XTR).
      *
      * @param title       заголовок счёта и подпись цены

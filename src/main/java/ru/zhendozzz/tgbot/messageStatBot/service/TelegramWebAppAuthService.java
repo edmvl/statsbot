@@ -72,6 +72,48 @@ public class TelegramWebAppAuthService {
         }
     }
 
+    /**
+     * Возвращает {@code start_param} только из проверенного initData.
+     * Нужен граффити: чат запуска нельзя подставить из body запроса.
+     */
+    public String getVerifiedStartParam(String initData) {
+        if (getVerifiedUserId(initData) == null) {
+            return null;
+        }
+        try {
+            return parse(initData).get("start_param");
+        } catch (Exception e) {
+            log.warn("Failed to read start_param from initData: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    /** Имя из проверенного initData — запасной вариант, если пользователя ещё нет в БД. */
+    public String getVerifiedDisplayName(String initData) {
+        if (getVerifiedUserId(initData) == null) {
+            return null;
+        }
+        try {
+            JsonNode user = OBJECT_MAPPER.readTree(parse(initData).get("user"));
+            String first = text(user, "first_name");
+            String last = text(user, "last_name");
+            String name = (first + " " + last).trim();
+            if (!name.isEmpty()) {
+                return name;
+            }
+            String username = text(user, "username");
+            return username.isEmpty() ? null : "@" + username;
+        } catch (Exception e) {
+            log.warn("Failed to read user name from initData: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    private String text(JsonNode node, String field) {
+        JsonNode value = node.get(field);
+        return value == null || value.isNull() ? "" : value.asText("").trim();
+    }
+
     private Map<String, String> parse(String initData) throws Exception {
         Map<String, String> fields = new TreeMap<>();
         for (String pair : initData.split("&")) {

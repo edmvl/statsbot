@@ -1,7 +1,10 @@
 package ru.zhendozzz.tgbot.messageStatBot.service;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKeyboardButton;
 import ru.zhendozzz.tgbot.messageStatBot.dto.ChatOptionDto;
 import ru.zhendozzz.tgbot.messageStatBot.message_executor.MessageExecutor;
 import ru.zhendozzz.tgbot.messageStatBot.repo.LogRepo;
@@ -36,6 +39,9 @@ public class GraffitiService {
     private final LogRepo logRepo;
     private final MessageExecutor messageExecutor;
 
+    @Value("${telegram.bot.username}")
+    private String botUsername;
+
     public GraffitiService(LogRepo logRepo, MessageExecutor messageExecutor) {
         this.logRepo = logRepo;
         this.messageExecutor = messageExecutor;
@@ -54,16 +60,34 @@ public class GraffitiService {
         }
     }
 
+    /** Название чата для подписи «куда отправится»; для ЛС — понятная подпись. */
+    public String chatName(String chatId) {
+        if (Objects.isNull(chatId) || chatId.isBlank() || "dm".equalsIgnoreCase(chatId)) {
+            return "В личные сообщения";
+        }
+        try {
+            String name = logRepo.findChatNameByChatId(chatId);
+            return Objects.isNull(name) || name.isBlank() ? chatId : name;
+        } catch (Exception e) {
+            log.warn("graffiti: не удалось получить имя чата {}: {}", chatId, e.getMessage());
+            return chatId;
+        }
+    }
+
     /**
-     * @param imageData data URL PNG из canvas
-     * @param chatId    id группы или {@code dm} / пусто для личных сообщений
+     * @param imageData    data URL PNG из canvas
+     * @param launchChatId чат, из которого запущен Mini App: id группы, {@code dm} или пусто
      */
-    public void send(String imageData, String chatId, Long userId) {
+    public void send(String imageData, String launchChatId, Long userId) {
+        send(imageData, launchChatId, userId, null);
+    }
+
+    public void send(String imageData, String launchChatId, Long userId, String fallbackAuthor) {
         if (Objects.isNull(userId)) {
             throw new GraffitiException(401, "Нужен вход через Telegram");
         }
         BufferedImage image = decode(imageData);
-        String target = resolveTarget(chatId, userId);
+        String target = resolveTarget(launchChatId, userId);
         Path temp = null;
         try {
             temp = Files.createTempFile("graffiti-", ".png");
@@ -71,7 +95,7 @@ public class GraffitiService {
                 throw new GraffitiException(500, "Не удалось сохранить рисунок");
             }
             String ids = messageExecutor.sendMediaFiles(
-                    target, "🎨 Граффити", List.of(temp.toFile()));
+                    target, caption(userId, fallbackAuthor), List.of(temp.toFile()), drawButton(target));
             if (Objects.isNull(ids) || ids.isBlank()) {
                 throw new GraffitiException(502, "Не удалось отправить рисунок");
             }
@@ -115,16 +139,40 @@ public class GraffitiService {
         }
     }
 
-    private String resolveTarget(String chatId, Long userId) {
-        String requested = Objects.toString(chatId, "").trim();
+    private String caption(Long userId, String fallbackAuthor) {
+        String author = authorName(userId, fallbackAuthor);
+        return author.isEmpty() ? "🎨 Граффити" : "🎨 Граффити от " + author;
+    }
+
+    private String authorName(Long userId, String fallbackAuthor) {
+        try {
+            String fromDb = logRepo.findUserNameByUserId(String.valueOf(userId)).stream()
+                    .filter(Objects::nonNull)
+                    .map(this::cleanName)
+                    .filter(name -> !name.isEmpty())
+                    .findFirst()
+                    .orElse("");
+            if (!fromDb.isEmpty()) {
+                return fromDb;
+            }
+        } catch (Exception e) {
+            log.warn("graffiti: не удалось получить имя автора {}: {}", userId, e.getMessage());
+        }
+        return cleanName(Objects.toString(fallbackAuthor, ""));
+    }
+
+    private String cleanName(String value) {
+        String name = Objects.toString(value, "").replaceAll("\\s+", " ").trim();
+        return name.length() > 200 ? name.substring(0, 200) : name;
+    }
+
+    private String resolveTarget(String launchChatId, Long userId) {
+        String requested = Objects.toString(launchChatId, "").trim();
         if (requested.isEmpty() || "dm".equalsIgnoreCase(requested)) {
             return String.valueOf(userId);
         }
         if (!requested.startsWith("-")) {
-            if (requested.equals(String.valueOf(userId))) {
-                return requested;
-            }
-            throw new GraffitiException(400, "Некорректный получатель");
+            throw new GraffitiException(400, "Граффити можно отправить только в чат запуска");
         }
         String status;
         try {
@@ -137,6 +185,22 @@ public class GraffitiService {
             throw new GraffitiException(403, "Вы не состоите в этом чате");
         }
         return requested;
+    }
+
+    /** Кнопка под отправленной картинкой: снова открыть граффити в том же чате. */
+    private InlineKeyboardMarkup drawButton(String target) {
+        String start = "graffiti_" + ("dm".equals(target) ? "dm" : target);
+        String url = "https://t.me/" + botName() + "?startapp=" + start;
+        InlineKeyboardButton button = new InlineKeyboardButton();
+        button.setText("Нарисовать свое граффити");
+        button.setUrl(url);
+        InlineKeyboardMarkup markup = new InlineKeyboardMarkup();
+        markup.setKeyboard(List.of(List.of(button)));
+        return markup;
+    }
+
+    private String botName() {
+        return Objects.toString(botUsername, "").replace("@", "");
     }
 
     public static class GraffitiException extends RuntimeException {

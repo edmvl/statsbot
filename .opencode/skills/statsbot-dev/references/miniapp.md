@@ -63,8 +63,8 @@
 | `/app/feedback-list`, `/app/bans` | `feedback-list.html`, `bans.html` | админ канала поездок / супер |
 | `/app/games` | `games.html` («Игры»: квесты, дурак и граффити) | всем |
 | `/app/durak` | `durak.html` (лобби и стол) | любой авторизованный; `/ws/durak` — тот же initData |
-| `/app/graffiti` | `graffiti.html` (canvas: мягкая кисть, палитра, толщина, прозрачность, undo/clear) | любой авторизованный |
-| `/app/graffiti/send` | POST JSON `{image: data:image/png;base64,..., chatId: "dm"|id}` — отправка ботом | член чата / ЛС |
+| `/app/graffiti` | `graffiti.html` (canvas; запуск из `.графити` или меню) | любой авторизованный |
+| `/app/graffiti/send` | POST JSON `{image}` — отправка только в чат из подписанного `start_param` (или ЛС) с подписью «🎨 Граффити от …» | член чата / ЛС |
 | `/app/quests` | `quests.html` | всем (управление — супер-админ) |
 | `/app/quests/{id}` | `quest.html` | участник (любой авторизованный) |
 | `/app/quests/{id}/edit`, `/app/quests/{id}/results` | `quest-edit.html`, `quest-results.html` | только супер-админ |

@@ -20,8 +20,8 @@ $mvn="C:\Program Files\JetBrains\IntelliJIdea2026.2\plugins\maven-plugin\lib\mav
 & $mvn -o test "-Dtest=LogServiceTest,ProcessorTest"  # только классы (через запятую!)
 ```
 
-Правило: **зелёные тесты обязательны** перед завершением задачи. Сейчас их 407
-(`mvn -o test` → `Tests run: 407, Failures: 0`).
+Правило: **зелёные тесты обязательны** перед завершением задачи. Сейчас их 410
+(`mvn -o test` → `Tests run: 410, Failures: 0`).
 
 Запуск приложения (локально, без сети до Telegram):
 

@@ -45,7 +45,9 @@ public class GraffitiController {
             adminAuthGuard.writeBootstrap(response);
             return null;
         }
-        model.addAttribute("chats", graffitiService.chats(userId));
+        String launchChatId = launchChatId(currentUserService.startParam(request));
+        model.addAttribute("launchChatId", launchChatId);
+        model.addAttribute("launchLabel", graffitiService.chatName(launchChatId));
         return "graffiti";
     }
 
@@ -59,7 +61,8 @@ public class GraffitiController {
                     .body(Map.of("error", "Нужен вход через Telegram"));
         }
         try {
-            graffitiService.send(body.image, body.chatId, userId);
+            String launchChatId = launchChatId(currentUserService.startParam(request));
+            graffitiService.send(body.image, launchChatId, userId, currentUserService.displayName(request));
             return ResponseEntity.ok(Map.of("ok", true));
         } catch (GraffitiService.GraffitiException e) {
             return ResponseEntity.status(e.getStatus())
@@ -71,8 +74,26 @@ public class GraffitiController {
         }
     }
 
+    /**
+     * {@code start_param} приходит из подписанного initData, поэтому чат запуска
+     * нельзя подменить в теле запроса. Меню без параметра работает только в ЛС.
+     */
+    static String launchChatId(String startParam) {
+        if (Objects.isNull(startParam) || !startParam.startsWith("graffiti_")) {
+            return "dm";
+        }
+        String value = startParam.substring("graffiti_".length()).trim();
+        if ("dm".equalsIgnoreCase(value)) {
+            return "dm";
+        }
+        if (value.startsWith("-") && value.length() > 1
+                && value.substring(1).chars().allMatch(Character::isDigit)) {
+            return value;
+        }
+        return "dm";
+    }
+
     public static class GraffitiSendRequest {
         public String image;
-        public String chatId;
     }
 }

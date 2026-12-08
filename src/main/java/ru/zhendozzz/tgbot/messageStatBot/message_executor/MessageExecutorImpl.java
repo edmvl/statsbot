@@ -21,6 +21,7 @@ import org.telegram.telegrambots.meta.api.objects.stickers.InputSticker;
 import org.telegram.telegrambots.meta.api.objects.stickers.Sticker;
 import org.telegram.telegrambots.meta.api.objects.stickers.StickerSet;
 import org.telegram.telegrambots.meta.api.objects.Chat;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
 import org.telegram.telegrambots.meta.api.objects.ChatPermissions;
 import org.telegram.telegrambots.meta.api.methods.GetFile;
 import org.telegram.telegrambots.meta.api.methods.GetUserProfilePhotos;
@@ -155,6 +156,12 @@ public class MessageExecutorImpl implements MessageExecutor {
 
     @Override
     public String sendMediaFiles(String chatId, String caption, List<File> files) {
+        return sendMediaFiles(chatId, caption, files, null);
+    }
+
+    @Override
+    public String sendMediaFiles(String chatId, String caption, List<File> files,
+                                 InlineKeyboardMarkup replyMarkup) {
         if (Objects.isNull(files) || files.isEmpty()) {
             return null;
         }
@@ -174,6 +181,9 @@ public class MessageExecutorImpl implements MessageExecutor {
                     SendPhoto photo = new SendPhoto();
                     photo.setChatId(chatId);
                     photo.setPhoto(new InputFile(file));
+                    if (Objects.nonNull(replyMarkup)) {
+                        photo.setReplyMarkup(replyMarkup);
+                    }
                     if (Objects.nonNull(mediaCaption) && !mediaCaption.isBlank()) {
                         photo.setCaption(mediaCaption);
                     }
@@ -182,6 +192,9 @@ public class MessageExecutorImpl implements MessageExecutor {
                     SendDocument document = new SendDocument();
                     document.setChatId(chatId);
                     document.setDocument(new InputFile(file));
+                    if (Objects.nonNull(replyMarkup)) {
+                        document.setReplyMarkup(replyMarkup);
+                    }
                     if (Objects.nonNull(mediaCaption) && !mediaCaption.isBlank()) {
                         document.setCaption(mediaCaption);
                     }

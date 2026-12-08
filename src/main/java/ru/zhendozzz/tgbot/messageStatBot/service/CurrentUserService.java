@@ -33,6 +33,16 @@ public class CurrentUserService {
         return userId == null ? null : String.valueOf(userId);
     }
 
+    /** Подписанный start_param Mini App (например, {@code graffiti_-100...}) или {@code null}. */
+    public String startParam(HttpServletRequest request) {
+        return authService.getVerifiedStartParam(TelegramRequest.initData(request));
+    }
+
+    /** Имя из проверенного initData или {@code null}. */
+    public String displayName(HttpServletRequest request) {
+        return authService.getVerifiedDisplayName(TelegramRequest.initData(request));
+    }
+
     /** true — запрос пришёл от супер-админа бота. */
     public boolean isSuperAdmin(HttpServletRequest request) {
         Long userId = id(request);

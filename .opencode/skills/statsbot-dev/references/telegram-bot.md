@@ -41,6 +41,7 @@ if (update.hasInlineQuery()) executeInlineMessage(update);
 | `.команды` | `CommandsListService` — статические, действия и свои кастомные; админские скрыты |
 | `.добавитькоманду` | `CustomCommandService` — 10 ⭐, супер-админу бесплатно |
 | `.удалитьмои` | `DeleteMyMessagesService` — удалить свои сообщения (10 ⭐, админам бесплатно) |
+| `.графити` | `GraffitiCommandService` — кнопка запуска Mini App «Граффити» |
 
 Новая команда = `BotCommands` + `@Service implements CommandExecutable` (подхватывается
 автоматически) + строка в `HelpService` + тест.

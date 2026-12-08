@@ -1,6 +1,11 @@
 package ru.zhendozzz.tgbot.messageStatBot.service;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKeyboardButton;
 import ru.zhendozzz.tgbot.messageStatBot.dto.ChatOptionDto;
 import ru.zhendozzz.tgbot.messageStatBot.message_executor.MessageExecutor;
 import ru.zhendozzz.tgbot.messageStatBot.repo.LogRepo;
@@ -28,25 +33,36 @@ class GraffitiServiceTest {
     private final MessageExecutor messageExecutor = mock(MessageExecutor.class);
     private final GraffitiService service = new GraffitiService(logRepo, messageExecutor);
 
+    @BeforeEach
+    void authorName() {
+        when(logRepo.findUserNameByUserId("1")).thenReturn(List.of("Иван Петров (@ivan)"));
+        ReflectionTestUtils.setField(service, "botUsername", "test_bot");
+    }
+
     @Test
     void sendsPngToDirectMessages() {
-        when(messageExecutor.sendMediaFiles(eq("1"), eq("🎨 Граффити"), anyList()))
+        when(messageExecutor.sendMediaFiles(eq("1"), eq("🎨 Граффити от Иван Петров (@ivan)"), anyList(), any(InlineKeyboardMarkup.class)))
                 .thenReturn("42");
 
         service.send(pngDataUrl(), "dm", 1L);
 
-        verify(messageExecutor).sendMediaFiles(eq("1"), eq("🎨 Граффити"), anyList());
+        verify(messageExecutor).sendMediaFiles(eq("1"), eq("🎨 Граффити от Иван Петров (@ivan)"), anyList(), any(InlineKeyboardMarkup.class));
     }
 
     @Test
     void sendsPngToGroupWhereUserIsMember() {
         when(messageExecutor.getUserStatusInChat("-100", "1")).thenReturn("member");
-        when(messageExecutor.sendMediaFiles(eq("-100"), eq("🎨 Граффити"), anyList()))
+        when(messageExecutor.sendMediaFiles(eq("-100"), eq("🎨 Граффити от Иван Петров (@ivan)"), anyList(), any(InlineKeyboardMarkup.class)))
                 .thenReturn("42");
 
         service.send(pngDataUrl(), "-100", 1L);
 
-        verify(messageExecutor).sendMediaFiles(eq("-100"), eq("🎨 Граффити"), anyList());
+        ArgumentCaptor<InlineKeyboardMarkup> markup = ArgumentCaptor.forClass(InlineKeyboardMarkup.class);
+        verify(messageExecutor).sendMediaFiles(
+                eq("-100"), eq("🎨 Граффити от Иван Петров (@ivan)"), anyList(), markup.capture());
+        InlineKeyboardButton button = markup.getValue().getKeyboard().get(0).get(0);
+        assertThat(button.getText()).isEqualTo("Нарисовать свое граффити");
+        assertThat(button.getUrl()).contains("startapp=graffiti_-100");
     }
 
     @Test

@@ -58,10 +58,11 @@
         .btn:disabled { opacity: .45; cursor: default; }
         .btn-primary { background: var(--accent, #6d5dfc); color: #fff; border-color: transparent; }
         .send-row { display: flex; gap: 8px; align-items: stretch; }
-        select {
+        .target-info {
             flex: 1; min-width: 0; border: 1px solid var(--line-soft); border-radius: 12px;
-            padding: 10px; background: var(--card-bg); color: var(--text); font: inherit;
+            padding: 10px 12px; color: var(--muted); font-size: 13px;
         }
+        .target-info strong { display: block; color: var(--text); font-size: 14px; }
         .status { min-height: 18px; margin-top: 8px; font-size: 12px; color: var(--muted); }
         .status.error { color: #dc2626; }
         .status.ok { color: #15803d; }
@@ -71,7 +72,7 @@
         }
     </style>
 </head>
-<body>
+<body th:attr="data-launch-chat=${launchChatId}">
 
 <header class="app-header">
     <h1>🎨 Граффити</h1>
@@ -104,12 +105,10 @@
 
 <div class="panel" style="margin-top:12px;">
     <div class="send-row">
-        <select id="target" aria-label="Куда отправить">
-            <option value="dm">В личные сообщения</option>
-            <option th:each="chat : ${chats}" th:value="${chat.chatId}"
-                    th:text="${chat.chatName != null and !#strings.isEmpty(chat.chatName) ? chat.chatName : chat.chatId}">
-            </option>
-        </select>
+        <div class="target-info">
+            Куда отправить
+            <strong th:text="${launchLabel != null ? launchLabel : 'В личные сообщения'}">В личные сообщения</strong>
+        </div>
         <button class="btn btn-primary" id="send" type="button">Отправить</button>
     </div>
     <div class="status" id="status" role="status"></div>
@@ -130,7 +129,7 @@
         const undoButton = document.getElementById('undo');
         const clearButton = document.getElementById('clear');
         const sendButton = document.getElementById('send');
-        const targetSelect = document.getElementById('target');
+        const launchChatId = document.body.dataset.launchChat || 'dm';
         const status = document.getElementById('status');
 
         let color = palette[0];
@@ -291,7 +290,6 @@
 
         sendButton.addEventListener('click', function () {
             const image = canvas.toDataURL('image/png');
-            const chatId = targetSelect.value;
             const initData = (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) || '';
             sendButton.disabled = true;
             setStatus('Отправляю…');
@@ -301,14 +299,14 @@
                     'Content-Type': 'application/json',
                     'X-Telegram-Init-Data': initData
                 },
-                body: JSON.stringify({image: image, chatId: chatId})
+                body: JSON.stringify({image: image})
             }).then(function (response) {
                 return response.json().catch(function () { return {}; }).then(function (data) {
                     return {ok: response.ok, data: data};
                 });
             }).then(function (result) {
                 if (result.ok) {
-                    setStatus(chatId === 'dm' ? 'Отправлено в личные сообщения' : 'Отправлено в чат', 'ok');
+                    setStatus(launchChatId === 'dm' ? 'Отправлено в личные сообщения' : 'Отправлено в чат', 'ok');
                     haptic('success');
                 } else {
                     setStatus(result.data.error || 'Не удалось отправить', 'error');
