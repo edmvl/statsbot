@@ -199,10 +199,5 @@ public class StatsService implements CommandExecutable {
         if (messageDTO.getUserText().startsWith(BotCommands.GET_CHATTY_DAYS.getCommand())) {
             sendChattyDays(messageDTO.getChatId(), messageDTO.getMessageId());
         }
-        if (messageDTO.getUserText().startsWith(BotCommands.SEND_TO_CHAT.getCommand())) {
-            String userText = messageDTO.getUserText();
-            String[] split = userText.replace(BotCommands.SEND_TO_CHAT.getCommand(), "").split(";");
-            sendMessage(Long.valueOf(split[1].trim()), split[2].trim());
-        }
     }
 }

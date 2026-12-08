@@ -39,7 +39,6 @@ if (update.hasInlineQuery()) executeInlineMessage(update);
 | `.связь` | `FeedbackService` |
 | `.следить` | `InterestedService` |
 | `.предсказание` | `PredictionService` |
-| `.вчат` | `SendToChatService` |
 | `.статус` | `UserStatusService` (статус в канале поездок через `getChatMember`) |
 | `.погладить` и др. | `ChatActionService` — настраиваемые действия чата |
 | `.брак`, `.развод` | `MarriageService` — браки, свидетельство A4, топ-3 браков |
