@@ -13,6 +13,7 @@ import ru.zhendozzz.tgbot.messageStatBot.repo.ChallengeRepo;
 import ru.zhendozzz.tgbot.messageStatBot.repo.LogRepo;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -47,8 +48,28 @@ class ChallengeServiceTest {
 
         ArgumentCaptor<SendMessage> sent = ArgumentCaptor.forClass(SendMessage.class);
         verify(messageExecutor).sendMessage(sent.capture());
-        assertThat(sent.getValue().getText()).contains("Участвовать");
+        assertThat(sent.getValue().getText()).contains("Участвовать").contains("До ");
         assertThat(sent.getValue().getReplyMarkup()).isNotNull();
+    }
+
+    @Test
+    void finishDeletesAnnouncementMessage() {
+        Challenge nearest = new Challenge();
+        nearest.setId(7L);
+        nearest.setChatId("-100");
+        nearest.setMessageId(55);
+        nearest.setDescription("Розыгрыш");
+        nearest.setFinished(false);
+        nearest.setDateTimeEnd(LocalDateTime.now().minusMinutes(1));
+        when(challengeRepo.findByChatIdAndDateTimeEndLessThanAndFinished(
+                eq("-100"), any(LocalDateTime.class), eq(false))).thenReturn(nearest);
+        when(challengeRegRepo.findByChallengeId(7L)).thenReturn(List.of());
+
+        service.finish("-100");
+
+        verify(messageExecutor).deleteMessage(-100L, 55);
+        verify(messageExecutor).sendMessage("-100", "Закончился Розыгрыш");
+        verify(challengeRepo).save(nearest);
     }
 
     @Test

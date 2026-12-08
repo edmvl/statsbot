@@ -48,10 +48,13 @@ if (update.hasInlineQuery()) executeInlineMessage(update);
 ## Розыгрыши
 
 - Запуск — из Mini App (`/app/challenges/start`); `ChallengeService.start` отправляет
-  сообщение с inline-кнопкой «Участвовать» (`callback_data = challenge_reg:<id>`).
+  сообщение с датой/временем окончания и inline-кнопкой «Участвовать»
+  (`callback_data = challenge_reg:<id>`).
 - Нажатие обрабатывает `ChallengeService.handleCallback`, регистрирует пользователя и
   отвечает через `answerCallbackQuery(..., showAlert=true)` — всплывающее
   «Вы зарегистрированы» / «Вы уже зарегистрированы».
+- Когда розыгрыш завершается, `finish` удаляет анонс с кнопкой (`challenge.message_id`,
+  миграция V37) и только потом публикует итог/победителя.
 - Команда `/reg` больше не используется.
 
 ## Действия чата

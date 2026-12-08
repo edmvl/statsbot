@@ -35,6 +35,10 @@ public class Challenge {
     @Column(name = "description")
     String description;
 
+    /** id сообщения с анонсом и кнопкой «Участвовать»; удаляется после завершения. */
+    @Column(name = "message_id")
+    Integer messageId;
+
     @Column(name = "finished")
     Boolean finished;
 

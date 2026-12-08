@@ -15,6 +15,7 @@ import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMa
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKeyboardButton;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Objects;
 
@@ -22,6 +23,7 @@ import java.util.Objects;
 public class ChallengeService {
 
     private static final String CALLBACK_PREFIX = "challenge_reg:";
+    private static final DateTimeFormatter END_FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
     private final ChallengeRepo challengeRepo;
     private final ChallengeRegRepo challengeRegRepo;
@@ -55,10 +57,18 @@ public class ChallengeService {
 
         SendMessage sendMessage = new SendMessage();
         sendMessage.setChatId(chatId);
-        sendMessage.setText(description + " запущен.\n"
-                + "Нажмите кнопку «Участвовать», чтобы зарегистрироваться.");
+        StringBuilder text = new StringBuilder(Objects.toString(description, "Розыгрыш")).append(" запущен.\n");
+        if (Objects.nonNull(dateTimeEnd)) {
+            text.append("До ").append(dateTimeEnd.format(END_FORMAT)).append(".\n");
+        }
+        text.append("Нажмите кнопку «Участвовать», чтобы зарегистрироваться.");
+        sendMessage.setText(text.toString());
         sendMessage.setReplyMarkup(participationKeyboard(saved.getId()));
-        messageExecutor.sendMessage(sendMessage);
+        Integer announcementMessageId = messageExecutor.sendMessage(sendMessage);
+        if (Objects.nonNull(announcementMessageId)) {
+            saved.setMessageId(announcementMessageId);
+            challengeRepo.save(saved);
+        }
         if (Objects.nonNull(messageId)) {
             messageExecutor.deleteMessage(Long.valueOf(chatId), messageId);
         }
@@ -135,6 +145,7 @@ public class ChallengeService {
         if (Objects.isNull(nearest)) {
             return;
         }
+        deleteAnnouncement(nearest);
         messageExecutor.sendMessage(chatId, "Закончился " + nearest.getDescription());
         nearest.setFinished(true);
         challengeRepo.save(nearest);
@@ -161,6 +172,17 @@ public class ChallengeService {
         sendMessage.setEntities(List.of(messageEntity));
         sendMessage.setText(text);
         messageExecutor.sendMessage(sendMessage);
+    }
+
+    private void deleteAnnouncement(Challenge challenge) {
+        if (Objects.isNull(challenge.getMessageId()) || Objects.isNull(challenge.getChatId())) {
+            return;
+        }
+        try {
+            messageExecutor.deleteMessage(Long.valueOf(challenge.getChatId()), challenge.getMessageId());
+        } catch (NumberFormatException ignored) {
+            // некорректный chatId в старой записи — удалять нечего
+        }
     }
 
     public void finishAll() {
