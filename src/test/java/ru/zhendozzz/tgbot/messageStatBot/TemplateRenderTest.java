@@ -27,6 +27,7 @@ import ru.zhendozzz.tgbot.messageStatBot.entity.Quest;
 import ru.zhendozzz.tgbot.messageStatBot.entity.QuestCheckpoint;
 import ru.zhendozzz.tgbot.messageStatBot.dto.QuestProgress;
 import ru.zhendozzz.tgbot.messageStatBot.entity.UserNameHistory;
+import ru.zhendozzz.tgbot.messageStatBot.entity.WordsFilter;
 import ru.zhendozzz.tgbot.messageStatBot.rest.ChatAdminsController;
 import ru.zhendozzz.tgbot.messageStatBot.rest.ChatSettingsController;
 
@@ -222,13 +223,22 @@ class TemplateRenderTest {
         action.setPastForm("погладил");
         context.setVariable("actions", List.of(action));
 
+        WordsFilter word = new WordsFilter();
+        word.setId(8L);
+        word.setChatId("123");
+        word.setWord("мат");
+        context.setVariable("filterWords", List.of(word));
+
         String html = engine.process("chat-settings", context);
 
         assertThat(html)
                 .contains(".погладить")
                 .contains("погладил")
                 .contains("/app/chat-settings/123/actions/7/delete")
-                .contains("name=\"actionName\"");
+                .contains("name=\"actionName\"")
+                .contains("мат")
+                .contains("/app/chat-settings/123/words/8/delete")
+                .contains("name=\"word\"");
     }
 
     @Test

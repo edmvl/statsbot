@@ -31,7 +31,6 @@ if (update.hasInlineQuery()) executeInlineMessage(update);
 |---|---|
 | `/start` | `HelpService` (справка; новые команды добавлять сюда же) |
 | `.топ`, `.неделя`, `.дни` | `StatsService` |
-| `.цензура` | `WordsFilterService` |
 | `.запомнить`, `.забыть` | `RemindService` |
 | `.викторина` | `QuizService` |
 | `.бан` | `BanCommandService` |
@@ -177,6 +176,11 @@ App с `initData`). **Работает только в личных чатах**
 
 ## Фильтр слов
 
-`WordsFilterService.deleteByFilter`: удаляет сообщения с запрещёнными словами и (в
+Управление — только в настройках чата (`/app/chat-settings/{chatId}`):
+- переключатель `enable_word_filter` (по умолчанию включён);
+- список слов этого чата, добавление и удаление.
+
+`WordsFilterService.deleteByFilter` удаляет сообщения со словами из списка чата и (в
 канале поездок) со ссылками. Не трогает супер-админа, админов чата и анонимных админов
-(`GroupAnonymousBot`, `senderChat`). После удаления ставит пометку в лог.
+(`GroupAnonymousBot`, `senderChat`). После удаления ставит пометку в лог. Команды
+`.цензура` больше нет; слова хранятся в `words` с `chat_id` (V39).

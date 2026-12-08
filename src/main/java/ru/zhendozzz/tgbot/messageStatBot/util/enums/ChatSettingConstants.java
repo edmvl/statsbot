@@ -12,6 +12,8 @@ public enum ChatSettingConstants {
     ENABLE_MEMBER_CONTROL("enable_member_control"),
     ENABLE_ADS("enable_ads"),
     ENABLE_BOT_MENTION_FILTER("enable_bot_mention_filter"),
+    /** Фильтрация слов из списка чата. По умолчанию включена. */
+    ENABLE_WORD_FILTER("enable_word_filter"),
     /** Ежедневное саммари переписки (DeepSeek) в 00:30. */
     ENABLE_SUMMARY("enable_summary"),
     /** Фильтр рекламы сторонних каналов (упоминание @channel + рекламные слова). */

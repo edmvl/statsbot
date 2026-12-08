@@ -14,6 +14,7 @@ import ru.zhendozzz.tgbot.messageStatBot.repo.ChatSettingsRepo;
 import ru.zhendozzz.tgbot.messageStatBot.service.ChatActionService;
 import ru.zhendozzz.tgbot.messageStatBot.service.CurrentUserService;
 import ru.zhendozzz.tgbot.messageStatBot.service.SummaryService;
+import ru.zhendozzz.tgbot.messageStatBot.service.WordsFilterService;
 import ru.zhendozzz.tgbot.messageStatBot.util.enums.ChatSettingConstants;
 
 import javax.servlet.http.HttpServletRequest;
@@ -32,17 +33,20 @@ public class ChatSettingsController {
     private final CurrentUserService currentUserService;
     private final MessageExecutor messageExecutor;
     private final ChatActionService chatActionService;
+    private final WordsFilterService wordsFilterService;
 
     public ChatSettingsController(ChatSettingsRepo chatSettingsRepo,
                                   SummaryService summaryService,
                                   CurrentUserService currentUserService,
                                   MessageExecutor messageExecutor,
-                                  ChatActionService chatActionService) {
+                                  ChatActionService chatActionService,
+                                  WordsFilterService wordsFilterService) {
         this.chatSettingsRepo = chatSettingsRepo;
         this.summaryService = summaryService;
         this.currentUserService = currentUserService;
         this.messageExecutor = messageExecutor;
         this.chatActionService = chatActionService;
+        this.wordsFilterService = wordsFilterService;
     }
 
     @GetMapping("/{chatId}")
@@ -58,11 +62,14 @@ public class ChatSettingsController {
                 continue;
             }
             ChatSettings setting = chatSettingsRepo.findFirstByChatIdAndSettingName(chatId, constant.getDbValue());
-            boolean enabled = Objects.nonNull(setting) && "true".equals(setting.getSettingValue());
+            boolean enabled = Objects.nonNull(setting)
+                    ? "true".equals(setting.getSettingValue())
+                    : constant == ChatSettingConstants.ENABLE_WORD_FILTER;
             settings.add(new ChatSettingView(constant.getDbValue(), enabled));
         }
         model.addAttribute("chatId", chatId);
         model.addAttribute("settings", settings);
+        model.addAttribute("filterWords", wordsFilterService.findAll(chatId));
         model.addAttribute("actions", chatActionService.findAll(chatId));
         model.addAttribute("superAdmin", currentUserService.isSuperAdmin(request));
         model.addAttribute("lastSummaryDate", summaryService.lastSummaryDate(chatId));
@@ -122,6 +129,25 @@ public class ChatSettingsController {
     public String deleteAction(@PathVariable String chatId,
                                @PathVariable Long actionId) {
         chatActionService.delete(chatId, actionId);
+        return "redirect:/app/chat-settings/" + chatId;
+    }
+
+    @PostMapping("/{chatId}/words")
+    public String addWord(@PathVariable String chatId,
+                          @RequestParam(value = "word", required = false) String word,
+                          RedirectAttributes redirectAttributes) {
+        try {
+            wordsFilterService.addWord(chatId, word);
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("wordError", e.getMessage());
+        }
+        return "redirect:/app/chat-settings/" + chatId;
+    }
+
+    @PostMapping("/{chatId}/words/{wordId}/delete")
+    public String deleteWord(@PathVariable String chatId,
+                             @PathVariable Long wordId) {
+        wordsFilterService.deleteWord(chatId, wordId);
         return "redirect:/app/chat-settings/" + chatId;
     }
 
@@ -188,6 +214,7 @@ public class ChatSettingsController {
                 case "enable_member_control": return "Контроль участников";
                 case "enable_ads": return "Показывать рекламу";
                 case "enable_bot_mention_filter": return "Запрет ботов";
+                case "enable_word_filter": return "Фильтр слов";
                 case "enable_summary": return "Саммари за день";
                 case "enable_ad_filter": return "Фильтр рекламы";
                 case "enable_voice": return "Распознавание голосовых";

@@ -25,11 +25,21 @@ public class SettingsService {
     }
 
     public boolean isEnabled(String chatId, ChatSettingConstants name) {
+        return isEnabled(chatId, name, false);
+    }
+
+    /**
+     * Настройка с явным значением по умолчанию, если строки в БД ещё нет.
+     * Нужно для фильтра слов: исторически он был включён всегда.
+     */
+    public boolean isEnabled(String chatId, ChatSettingConstants name, boolean defaultValue) {
         if (name != ChatSettingConstants.CHAT_UNAVAILABLE && isUnavailable(chatId)) {
             return false;
         }
         ChatSettings setting = chatSettingsRepo.findFirstByChatIdAndSettingName(chatId, name.getDbValue());
-        return Objects.nonNull(setting) && "true".equals(setting.getSettingValue());
+        return Objects.isNull(setting)
+                ? defaultValue
+                : "true".equals(setting.getSettingValue());
     }
 
     /** Чат недоступен: Telegram отвечал «chat not found», рассылки в него остановлены. */

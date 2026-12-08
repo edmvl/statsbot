@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <title>История чатов</title>
+    <title>Управление чатами</title>
     <meta charset="UTF-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <script th:src="@{/js/telegram-web-app.js}" defer></script>
@@ -292,7 +292,7 @@
 <body>
 <header class="page-header">
     <div>
-        <h1>💬 История чатов</h1>
+        <h1>💬 Управление чатами</h1>
         <p class="subtitle"
            th:text="${superAdmin != null and superAdmin ? 'Все чаты бота' : 'Только чаты, где вы администратор'}">
             Только чаты, где вы администратор

@@ -22,4 +22,8 @@ public class WordsFilter {
     @Column(name = "word")
     String word;
 
+    /** Чат, к которому относится слово; после V39 слова хранятся по чатам. */
+    @Column(name = "chat_id", length = 64)
+    String chatId;
+
 }

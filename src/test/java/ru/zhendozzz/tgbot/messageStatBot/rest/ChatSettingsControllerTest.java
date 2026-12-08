@@ -13,6 +13,7 @@ import ru.zhendozzz.tgbot.messageStatBot.rest.ChatSettingsController.ChatSetting
 import ru.zhendozzz.tgbot.messageStatBot.service.ChatActionService;
 import ru.zhendozzz.tgbot.messageStatBot.service.CurrentUserService;
 import ru.zhendozzz.tgbot.messageStatBot.service.SummaryService;
+import ru.zhendozzz.tgbot.messageStatBot.service.WordsFilterService;
 
 import java.util.List;
 
@@ -32,9 +33,10 @@ class ChatSettingsControllerTest {
     private final CurrentUserService currentUserService = mock(CurrentUserService.class);
     private final MessageExecutor messageExecutor = mock(MessageExecutor.class);
     private final ChatActionService chatActionService = mock(ChatActionService.class);
+    private final WordsFilterService wordsFilterService = mock(WordsFilterService.class);
     private final ChatSettingsController controller =
             new ChatSettingsController(chatSettingsRepo, summaryService, currentUserService,
-                    messageExecutor, chatActionService);
+                    messageExecutor, chatActionService, wordsFilterService);
 
     @Test
     @SuppressWarnings("unchecked")
@@ -78,6 +80,15 @@ class ChatSettingsControllerTest {
 
         verify(chatActionService).add("-100", "погладить", "погладил");
         verify(chatActionService).delete("-100", 7L);
+    }
+
+    @Test
+    void addsAndDeletesFilterWords() {
+        controller.addWord("-100", "мат", new RedirectAttributesModelMap());
+        controller.deleteWord("-100", 7L);
+
+        verify(wordsFilterService).addWord("-100", "мат");
+        verify(wordsFilterService).deleteWord("-100", 7L);
     }
 
     @Test

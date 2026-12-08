@@ -11,7 +11,6 @@ import ru.zhendozzz.tgbot.messageStatBot.entity.WordsFilter;
 import ru.zhendozzz.tgbot.messageStatBot.message_executor.MessageExecutor;
 import ru.zhendozzz.tgbot.messageStatBot.repo.WordsFilterRepo;
 import ru.zhendozzz.tgbot.messageStatBot.util.AccessConstants;
-import ru.zhendozzz.tgbot.messageStatBot.util.enums.BotCommands;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import ru.zhendozzz.tgbot.messageStatBot.util.enums.ChatSettingConstants;
@@ -19,12 +18,14 @@ import ru.zhendozzz.tgbot.messageStatBot.util.enums.ChatSettingConstants;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 @Service
-public class WordsFilterService implements CommandExecutable, NeedProcessMessage {
+public class WordsFilterService implements NeedProcessMessage {
 
     /**
      * Telegram-бот, от имени которого приходят сообщения анонимных
@@ -48,8 +49,17 @@ public class WordsFilterService implements CommandExecutable, NeedProcessMessage
     private static final String MENTION_ENTITY = "mention";
     private static final String TEXT_MENTION_ENTITY = "text_mention";
 
-    private volatile List<String> cachedWords = List.of();
-    private volatile long cachedWordsAt = 0;
+    private final Map<String, CachedWords> cachedWords = new ConcurrentHashMap<>();
+
+    private static class CachedWords {
+        private final List<String> words;
+        private final long receivedAt;
+
+        private CachedWords(List<String> words, long receivedAt) {
+            this.words = words;
+            this.receivedAt = receivedAt;
+        }
+    }
 
     @Value("${telegram.bot.username}")
     private String botUsername;
@@ -81,11 +91,13 @@ public class WordsFilterService implements CommandExecutable, NeedProcessMessage
         }
 
         boolean deleted = false;
-        if (Objects.nonNull(messageDTO.getUserText())) {
+        String chatId = Objects.toString(messageDTO.getChatId(), "");
+        if (Objects.nonNull(messageDTO.getUserText())
+                && settingsService.isEnabled(chatId, ChatSettingConstants.ENABLE_WORD_FILTER, true)) {
             List<String> words = Arrays.stream(messageDTO.getUserText().split(" "))
                     .map(word -> word.toLowerCase(Locale.ROOT))
                     .toList();
-            List<String> wordsToFilter = wordsToFilter();
+            List<String> wordsToFilter = wordsToFilter(chatId);
             if (wordsToFilter.stream().anyMatch(words::contains)) {
                 deleteAndMark(messageDTO);
                 deleted = true;
@@ -247,39 +259,60 @@ public class WordsFilterService implements CommandExecutable, NeedProcessMessage
         return Objects.nonNull(message) && Objects.nonNull(message.getSenderChat());
     }
 
-    public void addWord(String word, Long userId, Long chatId, Integer messageId) {
-        messageExecutor.deleteMessage(chatId, messageId);
-        if (settingsService.isUserAdmin(chatId, userId)) {
-            WordsFilter wordsFilter = new WordsFilter();
-            wordsFilter.setWord(word);
-            wordsFilterRepo.save(wordsFilter);
-            cachedWordsAt = 0;
+    public List<WordsFilter> findAll(String chatId) {
+        if (Objects.isNull(chatId) || chatId.isBlank()) {
+            return List.of();
         }
+        return wordsFilterRepo.findByChatIdOrderByIdAsc(chatId);
     }
 
-    private List<String> wordsToFilter() {
-        long now = System.currentTimeMillis();
-        if (cachedWordsAt != 0 && now - cachedWordsAt < WORDS_CACHE_TTL_MS) {
-            return cachedWords;
+    public void addWord(String chatId, String word) {
+        if (Objects.isNull(chatId) || chatId.isBlank()) {
+            throw new IllegalArgumentException("Не указан чат.");
         }
-        List<String> loaded = wordsFilterRepo.findAll().stream()
+        String normalized = Objects.toString(word, "").trim().toLowerCase(Locale.ROOT);
+        if (normalized.isEmpty()) {
+            throw new IllegalArgumentException("Введите слово для фильтрации.");
+        }
+        if (normalized.length() > 64) {
+            throw new IllegalArgumentException("Слово слишком длинное (до 64 символов).");
+        }
+        if (normalized.chars().anyMatch(Character::isWhitespace)) {
+            throw new IllegalArgumentException("Добавьте одно слово без пробелов.");
+        }
+        if (wordsFilterRepo.existsByChatIdAndWordIgnoreCase(chatId, normalized)) {
+            throw new IllegalArgumentException("Такое слово уже есть в фильтре.");
+        }
+        WordsFilter wordsFilter = new WordsFilter();
+        wordsFilter.setChatId(chatId);
+        wordsFilter.setWord(normalized);
+        wordsFilterRepo.save(wordsFilter);
+        cachedWords.remove(chatId);
+    }
+
+    public void deleteWord(String chatId, Long wordId) {
+        if (Objects.isNull(chatId) || Objects.isNull(wordId)) {
+            return;
+        }
+        wordsFilterRepo.findByIdAndChatId(wordId, chatId).ifPresent(word -> {
+            wordsFilterRepo.delete(word);
+            cachedWords.remove(chatId);
+        });
+    }
+
+    private List<String> wordsToFilter(String chatId) {
+        long now = System.currentTimeMillis();
+        CachedWords cached = cachedWords.get(chatId);
+        if (Objects.nonNull(cached) && now - cached.receivedAt < WORDS_CACHE_TTL_MS) {
+            return cached.words;
+        }
+        List<String> loaded = wordsFilterRepo.findByChatIdOrderByIdAsc(chatId).stream()
                 .map(WordsFilter::getWord)
                 .filter(Objects::nonNull)
                 .map(word -> word.toLowerCase(Locale.ROOT))
                 .toList();
-        cachedWords = loaded;
-        cachedWordsAt = now;
+        cachedWords.put(chatId, new CachedWords(loaded, now));
         return loaded;
-    }
-
-    @Override
-    public void executeCommand(MessageDTO messageDTO, Update update) {
-        if (messageDTO.getUserText().startsWith(BotCommands.ADD_WORD.getCommand())) {
-            String[] s = messageDTO.getUserText().split(" ");
-            if (s.length >= 2) {
-                addWord(s[1], messageDTO.getUserId(), messageDTO.getChatId(), messageDTO.getMessageId());
-            }
-        }
     }
 
     @Override

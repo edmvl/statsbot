@@ -355,6 +355,37 @@
         </p>
     </div>
 
+    <!-- Фильтр слов: включение — в настройках выше, список — здесь. -->
+    <div class="actions-box">
+        <h2>Фильтр слов</h2>
+        <p class="summary-notice">
+            Слова из этого списка бот удаляет из сообщений. Включение и выключение —
+            переключателем «Фильтр слов» выше. Можно добавить одно слово без пробелов.
+        </p>
+        <form class="action-form" method="post"
+              th:action="@{/app/chat-settings/{chatId}/words(chatId=${chatId})}">
+            <input type="text" name="word" maxlength="64" placeholder="слово" required>
+            <button type="submit" class="summary-btn">Добавить</button>
+        </form>
+        <p class="action-error" th:if="${wordError != null}" th:text="${wordError}"></p>
+
+        <div th:if="${filterWords != null and !#lists.isEmpty(filterWords)}">
+            <div class="action-row" th:each="word : ${filterWords}">
+                <div>
+                    <div class="action-command" th:text="${word.word}"></div>
+                </div>
+                <form method="post"
+                      onsubmit="return confirm('Удалить слово из фильтра?');"
+                      th:action="@{/app/chat-settings/{chatId}/words/{wordId}/delete(chatId=${chatId}, wordId=${word.id})}">
+                    <button type="submit" class="action-delete">Удалить</button>
+                </form>
+            </div>
+        </div>
+        <p class="action-empty" th:if="${filterWords == null or #lists.isEmpty(filterWords)}">
+            Список пуст. Добавьте первое слово для фильтрации.
+        </p>
+    </div>
+
     <!-- Ручной запуск саммари: только супер-админ, запуск тратит токены DeepSeek. -->
     <div class="summary-box" th:if="${superAdmin}">
         <div>

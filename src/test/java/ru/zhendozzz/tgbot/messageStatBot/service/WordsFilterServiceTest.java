@@ -47,7 +47,9 @@ class WordsFilterServiceTest {
         logService = mock(LogService.class);
         service = new WordsFilterService(messageExecutor, wordsFilterRepo, settingsService, logService);
 
-        when(wordsFilterRepo.findAll()).thenReturn(List.of());
+        when(wordsFilterRepo.findByChatIdOrderByIdAsc(anyString())).thenReturn(List.of());
+        when(settingsService.isEnabled(anyString(), eq(ChatSettingConstants.ENABLE_WORD_FILTER), eq(true)))
+                .thenReturn(true);
         when(settingsService.isEnabled(anyString(), eq(ChatSettingConstants.TRIP_CHANNEL))).thenReturn(true);
         when(settingsService.isUserAdmin(anyLong(), anyLong())).thenReturn(false);
     }
@@ -86,7 +88,7 @@ class WordsFilterServiceTest {
     void deletesBannedWordFromRegularUser() {
         WordsFilter banned = new WordsFilter();
         banned.setWord("мат");
-        when(wordsFilterRepo.findAll()).thenReturn(List.of(banned));
+        when(wordsFilterRepo.findByChatIdOrderByIdAsc(anyString())).thenReturn(List.of(banned));
 
         Update update = new Update();
         update.setMessage(new Message());
@@ -105,10 +107,32 @@ class WordsFilterServiceTest {
     }
 
     @Test
+    void keepsBannedWordWhenFilterDisabled() {
+        WordsFilter banned = new WordsFilter();
+        banned.setWord("мат");
+        when(wordsFilterRepo.findByChatIdOrderByIdAsc(anyString())).thenReturn(List.of(banned));
+        when(settingsService.isEnabled(anyString(), eq(ChatSettingConstants.ENABLE_WORD_FILTER), eq(true)))
+                .thenReturn(false);
+
+        Update update = new Update();
+        update.setMessage(new Message());
+        MessageDTO dto = MessageDTO.builder()
+                .chatId(-100L)
+                .messageId(8)
+                .userId(777L)
+                .userText("тут мат")
+                .build();
+
+        service.deleteByFilter(dto, update);
+
+        verify(messageExecutor, never()).deleteMessage(any(), any());
+    }
+
+    @Test
     void keepsBannedWordFromSuperAdmin() {
         WordsFilter banned = new WordsFilter();
         banned.setWord("мат");
-        when(wordsFilterRepo.findAll()).thenReturn(List.of(banned));
+        when(wordsFilterRepo.findByChatIdOrderByIdAsc(anyString())).thenReturn(List.of(banned));
 
         Update update = new Update();
         update.setMessage(new Message());
@@ -124,17 +148,17 @@ class WordsFilterServiceTest {
         verify(messageExecutor, never()).deleteMessage(any(), any());
     }
 
-    /** Список стоп-слов кэшируется: findAll() на каждое сообщение — лишний запрос и мусор в куче. */
+    /** Список стоп-слов кэшируется: запрос на каждое сообщение — лишняя нагрузка. */
     @Test
     void loadsWordsOnceForSeveralMessages() {
         WordsFilter banned = new WordsFilter();
         banned.setWord("мат");
-        when(wordsFilterRepo.findAll()).thenReturn(List.of(banned));
+        when(wordsFilterRepo.findByChatIdOrderByIdAsc(anyString())).thenReturn(List.of(banned));
 
         service.processMessage(messageWithText(10, 777L, "тут мат"), plainUpdate());
         service.processMessage(messageWithText(11, 777L, "и снова мат"), plainUpdate());
 
-        verify(wordsFilterRepo, times(1)).findAll();
+        verify(wordsFilterRepo, times(1)).findByChatIdOrderByIdAsc("-100");
         verify(messageExecutor).deleteMessage(-100L, 10);
         verify(messageExecutor).deleteMessage(-100L, 11);
     }
@@ -142,16 +166,18 @@ class WordsFilterServiceTest {
     /** Новое слово должно сразу попадать в фильтр — иначе кэш держит устаревший список. */
     @Test
     void addingWordDropsCachedList() {
-        when(wordsFilterRepo.findAll()).thenReturn(List.of());
-        // обычный пользователь → админ в addWord → снова обычный
-        when(settingsService.isUserAdmin(anyLong(), anyLong())).thenReturn(false, true, false);
+        WordsFilter banned = new WordsFilter();
+        banned.setWord("новое");
+        when(wordsFilterRepo.findByChatIdOrderByIdAsc("-100"))
+                .thenReturn(List.of(), List.of(banned));
 
         service.processMessage(messageWithText(12, 777L, "текст"), plainUpdate());
-        service.addWord("новое", 777L, -100L, 13);
-        service.processMessage(messageWithText(14, 777L, "текст"), plainUpdate());
+        service.addWord("-100", "новое");
+        service.processMessage(messageWithText(14, 777L, "новое"), plainUpdate());
 
-        verify(wordsFilterRepo, times(2)).findAll();
+        verify(wordsFilterRepo, times(2)).findByChatIdOrderByIdAsc("-100");
         verify(wordsFilterRepo).save(any(WordsFilter.class));
+        verify(messageExecutor).deleteMessage(-100L, 14);
     }
 
     @Test

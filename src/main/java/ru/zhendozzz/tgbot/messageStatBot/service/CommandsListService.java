@@ -22,7 +22,6 @@ public class CommandsListService implements CommandExecutable {
     /** Команды, которые обычным участникам не показываем. */
     private static final Set<BotCommands> ADMIN_ONLY = EnumSet.of(
             BotCommands.BAN,
-            BotCommands.ADD_WORD,
             BotCommands.QUIZ,
             BotCommands.STICKER,
             BotCommands.MARRIAGE);
