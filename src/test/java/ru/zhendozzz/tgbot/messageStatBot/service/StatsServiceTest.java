@@ -3,6 +3,7 @@ package ru.zhendozzz.tgbot.messageStatBot.service;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
+import ru.zhendozzz.tgbot.messageStatBot.dto.StatsViewDto;
 import ru.zhendozzz.tgbot.messageStatBot.entity.Marriage;
 import ru.zhendozzz.tgbot.messageStatBot.message_executor.MessageExecutor;
 import ru.zhendozzz.tgbot.messageStatBot.repo.LogRepo;
@@ -44,6 +45,25 @@ class StatsServiceTest {
     }
 
     @Test
+    void topWithoutMarriagesDoesNotShowMarriageSection() {
+        StatsViewDto talker = mock(StatsViewDto.class);
+        when(talker.getUserId()).thenReturn("1");
+        when(talker.getCount()).thenReturn(5);
+        when(logRepo.findByChatIdAndDateBetweenOrderByCountDesc(anyString(), any(), any()))
+                .thenReturn(List.of(talker));
+        when(logRepo.findUserNameByUserId("1")).thenReturn(List.of("Иван"));
+        when(marriageService.topLongest("-100")).thenReturn(List.of());
+
+        statsService.sendChatty(-100L);
+
+        ArgumentCaptor<SendMessage> sent = ArgumentCaptor.forClass(SendMessage.class);
+        verify(messageExecutor).sendMessage(sent.capture());
+        assertThat(sent.getValue().getText())
+                .contains("Топ 10 болтунов")
+                .doesNotContain("брак");
+    }
+
+    @Test
     void emptyTopAndNoMarriagesKeepsOldMessage() {
         when(logRepo.findByChatIdAndDateBetweenOrderByCountDesc(anyString(), any(), any()))
                 .thenReturn(List.of());
@@ -53,6 +73,8 @@ class StatsServiceTest {
 
         ArgumentCaptor<SendMessage> sent = ArgumentCaptor.forClass(SendMessage.class);
         verify(messageExecutor).sendMessage(sent.capture());
-        assertThat(sent.getValue().getText()).contains("молчат все");
+        assertThat(sent.getValue().getText())
+                .contains("молчат все")
+                .doesNotContain("брак");
     }
 }

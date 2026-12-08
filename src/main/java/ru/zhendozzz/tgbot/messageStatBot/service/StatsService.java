@@ -149,11 +149,10 @@ public class StatsService implements CommandExecutable {
      */
     private boolean appendMarriages(Long chatId, StringBuilder text) {
         List<Marriage> marriages = marriageService.topLongest(String.valueOf(chatId));
-        text.append("\nТоп 3 самых длительных брака:\n");
         if (marriages.isEmpty()) {
-            text.append("Пока нет браков.\n");
             return false;
         }
+        text.append("\nТоп 3 самых длительных брака:\n");
         for (Marriage marriage : marriages) {
             text.append(marriageService.coupleNames(marriage))
                     .append(" — ")
