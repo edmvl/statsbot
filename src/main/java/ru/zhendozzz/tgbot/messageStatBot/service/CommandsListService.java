@@ -53,7 +53,8 @@ public class CommandsListService implements CommandExecutable {
             }
         }
 
-        List<CustomCommand> custom = customCommandService.findAll(String.valueOf(messageDTO.getChatId()));
+        List<CustomCommand> custom = customCommandService.findAll(
+                String.valueOf(messageDTO.getChatId()), String.valueOf(messageDTO.getUserId()));
         if (!custom.isEmpty()) {
             lines.add("");
             lines.add("Кастомные команды:");

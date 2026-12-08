@@ -60,14 +60,19 @@ class CustomCommandServiceTest {
     }
 
     @Test
-    void paidCommandRespondsToAnyone() {
+    void paidCommandRespondsOnlyToPayer() {
         CustomCommand command = new CustomCommand();
         command.setCommandName("привет");
         command.setResponseText("Привет, мир!");
+        command.setCreatedBy("1");
         when(commandRepo.findFirstByChatIdAndCommandNameIgnoreCase("-100", "привет"))
                 .thenReturn(Optional.of(command));
 
-        service.executeCommand(dto(".привет"), mock(Update.class));
+        service.executeCommand(dto(".привет", 2L), mock(Update.class));
+
+        verify(messageExecutor, never()).sendMessage(-100L, "Привет, мир!", 10);
+
+        service.executeCommand(dto(".привет", 1L), mock(Update.class));
 
         verify(messageExecutor).sendMessage(-100L, "Привет, мир!", 10);
     }
@@ -94,6 +99,7 @@ class CustomCommandServiceTest {
         verify(commandRepo).save(saved.capture());
         assertThat(saved.getValue().getCommandName()).isEqualTo("привет");
         assertThat(saved.getValue().getResponseText()).isEqualTo("Привет, мир!");
+        assertThat(saved.getValue().getCreatedBy()).isEqualTo("1");
         assertThat(order.getStatus()).isEqualTo(CustomCommandOrder.STATUS_PAID);
         assertThat(order.getChargeId()).isEqualTo("charge");
         verify(messageExecutor).sendMessage(eq("-100"), contains("добавлена"));
@@ -136,10 +142,14 @@ class CustomCommandServiceTest {
     }
 
     private MessageDTO dto(String text) {
+        return dto(text, 1L);
+    }
+
+    private MessageDTO dto(String text, Long userId) {
         return MessageDTO.builder()
                 .chatId(-100L)
                 .messageId(10)
-                .userId(1L)
+                .userId(userId)
                 .userText(text)
                 .build();
     }

@@ -27,7 +27,7 @@ import java.util.stream.Collectors;
 
 /**
  * Кастомные команды: пользователь платит 10 звёзд, задаёт имя и текст ответа.
- * После оплаты команда доступна всем участникам чата.
+ * После оплаты команда доступна только оплатившему пользователю.
  */
 @Slf4j
 @Service
@@ -81,6 +81,8 @@ public class CustomCommandService implements CommandExecutable, NeedProcessMessa
             return;
         }
         commandRepo.findFirstByChatIdAndCommandNameIgnoreCase(String.valueOf(messageDTO.getChatId()), name)
+                .filter(command -> Objects.equals(command.getCreatedBy(),
+                        String.valueOf(messageDTO.getUserId())))
                 .ifPresent(command -> messageExecutor.sendMessage(
                         messageDTO.getChatId(), command.getResponseText(), messageDTO.getMessageId()));
     }
@@ -132,7 +134,7 @@ public class CustomCommandService implements CommandExecutable, NeedProcessMessa
 
         String link = messageExecutor.createInvoiceLink(
                 "Кастомная команда",
-                "Команда ." + name + " будет доступна всем в этом чате",
+                "Команда ." + name + " будет доступна только вам",
                 PAYLOAD_PREFIX + order.getId(),
                 PRICE);
         if (Objects.isNull(link)) {
@@ -143,7 +145,7 @@ public class CustomCommandService implements CommandExecutable, NeedProcessMessa
         }
         String text = "Кастомная команда ." + name + "\n"
                 + "Цена: " + PRICE + " ⭐\n"
-                + "После оплаты команда станет доступна всем в этом чате.\n\n"
+                + "После оплаты команда станет доступна только вам.\n\n"
                 + "Оплатить: " + link;
         messageExecutor.sendMessage(messageDTO.getChatId(), text, messageDTO.getMessageId());
     }
@@ -225,7 +227,9 @@ public class CustomCommandService implements CommandExecutable, NeedProcessMessa
         command.setChatId(order.getChatId());
         command.setCommandName(order.getCommandName());
         command.setResponseText(order.getResponseText());
-        command.setCreatedBy(order.getCreatorId());
+        command.setCreatedBy(Objects.nonNull(messageDTO.getUserId())
+                ? String.valueOf(messageDTO.getUserId())
+                : order.getCreatorId());
         command.setCreatedAt(LocalDateTime.now());
         try {
             commandRepo.save(command);
@@ -241,7 +245,7 @@ public class CustomCommandService implements CommandExecutable, NeedProcessMessa
         markPaid(order, payment);
         messageExecutor.sendMessage(order.getChatId(),
                 "✅ Команда ." + order.getCommandName() + " добавлена.\n"
-                        + "Теперь её может вызвать любой участник чата.");
+                        + "Теперь её можете вызвать только вы.");
     }
 
     private void markPaid(CustomCommandOrder order, SuccessfulPayment payment) {
@@ -281,11 +285,13 @@ public class CustomCommandService implements CommandExecutable, NeedProcessMessa
         }
     }
 
-    public List<CustomCommand> findAll(String chatId) {
-        if (Objects.isNull(chatId) || chatId.isBlank()) {
+    /** Только команды, оплаченные этим пользователем: они персональные. */
+    public List<CustomCommand> findAll(String chatId, String userId) {
+        if (Objects.isNull(chatId) || chatId.isBlank()
+                || Objects.isNull(userId) || userId.isBlank()) {
             return List.of();
         }
-        return commandRepo.findByChatIdOrderByCommandNameAsc(chatId);
+        return commandRepo.findByChatIdAndCreatedByOrderByCommandNameAsc(chatId, userId);
     }
 
     private boolean startsWithCommand(String text, String command) {

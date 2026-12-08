@@ -34,7 +34,8 @@ class CommandsListServiceTest {
 
         CustomCommand command = new CustomCommand();
         command.setCommandName("привет");
-        when(customCommandService.findAll("-100")).thenReturn(List.of(command));
+        command.setCreatedBy("1");
+        when(customCommandService.findAll("-100", "1")).thenReturn(List.of(command));
 
         service.executeCommand(dto(".команды"), mock(Update.class));
 

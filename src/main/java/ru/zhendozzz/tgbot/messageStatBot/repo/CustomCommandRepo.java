@@ -12,6 +12,8 @@ public interface CustomCommandRepo extends JpaRepository<CustomCommand, Long> {
 
     List<CustomCommand> findByChatIdOrderByCommandNameAsc(String chatId);
 
+    List<CustomCommand> findByChatIdAndCreatedByOrderByCommandNameAsc(String chatId, String createdBy);
+
     Optional<CustomCommand> findFirstByChatIdAndCommandNameIgnoreCase(String chatId, String commandName);
 
     boolean existsByChatIdAndCommandNameIgnoreCase(String chatId, String commandName);
