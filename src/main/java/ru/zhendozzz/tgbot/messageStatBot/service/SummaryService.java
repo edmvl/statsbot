@@ -92,10 +92,8 @@ public class SummaryService {
     private static final String[] SARCASTIC_FORMATS = {
             "",
             "сводка происшествий за сутки",
-            "протокол заседания",
             "репортаж с места событий",
-            "инструкция по эксплуатации",
-            "объявление в газете"
+            "херле ялав сообщает"
     };
 
     private final LogRepo logRepo;
