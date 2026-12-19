@@ -211,6 +211,7 @@ public class LogService implements NeedProcessMessage {
 
     private void applyContent(Log log, MessageDTO messageDTO) {
         log.setText(messageDTO.getUserText());
+        log.setReplyToMessageId(messageDTO.getReplyMessageId());
         log.setFileType(null);
         log.setFile(null);
         log.setFileName(null);

@@ -181,6 +181,32 @@
             white-space: nowrap;
         }
 
+        .msg-reply {
+            display: flex;
+            align-items: baseline;
+            gap: 5px;
+            margin: 0 0 5px;
+            padding: 5px 8px;
+            border-left: 3px solid var(--accent);
+            border-radius: 4px;
+            background: var(--soft);
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.35;
+        }
+
+        .msg-reply-author {
+            color: var(--text);
+            font-weight: 600;
+            flex: 0 0 auto;
+        }
+
+        .msg-reply-text {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
         .ban-form {
             margin: 0;
             display: inline-flex;
@@ -356,6 +382,11 @@
                     <input type="hidden" name="page" th:value="${currentPage}"/>
                     <button type="submit" class="ban-btn" title="Заблокировать в чате">🚫</button>
                 </form>
+            </div>
+            <div class="msg-reply" th:if="${m.replyToMessageId != null}">
+                <span>↪</span>
+                <span class="msg-reply-author" th:text="${m.replyAuthor}">Автор</span>
+                <span class="msg-reply-text" th:text="${m.replyPreview}">сообщение</span>
             </div>
             <div class="msg-file" th:if="${m.fileType != null}">
                 <span th:text="${m.fileIcon}">📎</span>

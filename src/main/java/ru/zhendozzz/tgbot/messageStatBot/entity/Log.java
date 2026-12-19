@@ -52,6 +52,10 @@ public class Log {
     @Column(name = "message_id")
     Integer messageId;
 
+    /** id сообщения, на которое отвечает это сообщение. */
+    @Column(name = "reply_to_message_id")
+    Integer replyToMessageId;
+
     /** Время последней правки; {@code null} — сообщение не редактировали. */
     @Column(name = "edited_at")
     LocalDateTime editedAt;

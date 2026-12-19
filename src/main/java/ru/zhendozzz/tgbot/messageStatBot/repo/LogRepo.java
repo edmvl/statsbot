@@ -95,11 +95,17 @@ public interface LogRepo extends JpaRepository<Log, Long> {
      * Сообщения чата с именем отправителя из {@code users}.
      */
     @Query(value = "select l.id as id, l.date_time as dateTime, l.user_id as userId, l.text as text, "
-            + "l.message_id as messageId, l.edited_at as editedAt, l.deleted as deleted, "
+            + "l.message_id as messageId, l.reply_to_message_id as replyToMessageId, "
+            + "l.edited_at as editedAt, l.deleted as deleted, "
             + "l.logger_type as loggerType, l.filetype as fileType, l.file as file, l.file_name as fileName, "
             + "u.first_name as firstName, u.last_name as lastName, u.user_name as userName, "
-            + "u.avatar_path as avatarPath "
+            + "u.avatar_path as avatarPath, "
+            + "r.text as replyText, r.filetype as replyFileType, "
+            + "ru.first_name as replyFirstName, ru.last_name as replyLastName, ru.user_name as replyUserName "
             + "from log l left join users u on u.id = l.user_id "
+            + "left join log r on r.id = (select max(r2.id) from log r2 "
+            + "    where r2.chat_id = l.chat_id and r2.message_id = l.reply_to_message_id) "
+            + "left join users ru on ru.id = r.user_id "
             + "where l.chat_id = :chatId order by l.date_time desc",
             countQuery = "select count(*) from log where chat_id = :chatId",
             nativeQuery = true)

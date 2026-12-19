@@ -22,6 +22,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -81,6 +82,9 @@ public class SummaryService {
             даже если имена одинаковые или похожие. Не склеивай их, не приписывай реплики
             одного другому; при похожих именах добавь к имени узнаваемую деталь, чтобы было
             понятно, кто это. Номера в саммари не выводи.
+            Часть сообщений — ответы на другие сообщения. Фрагмент «[в ответ на автор: …]»
+            перед текстом — это контекст реплики, а не отдельное сообщение. Воспринимай такие
+            реплики как диалог: кто кому отвечает, кого цитирует и на что реагирует.
             Факты, договорённости и итоги пересказывай точно — ехидной должна быть подача,
             а не правда. Перед отправкой проверь: клички разные и не банальные, в каждом пункте
             есть имя из переписки, кличка и конкретное действие. Без вступлений и без упоминания,
@@ -218,10 +222,41 @@ public class SummaryService {
      * Длинные сообщения обрезаются, общий объём ограничивается.
      */
     String buildDialog(List<Log> messages) {
+        String chatId = messages.stream()
+                .map(Log::getChatId)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null);
+        Map<Integer, Log> byMessageId = new HashMap<>();
+        for (Log message : messages) {
+            if (Objects.nonNull(message.getMessageId())) {
+                byMessageId.putIfAbsent(message.getMessageId(), message);
+            }
+        }
+
         Set<String> userIds = messages.stream()
                 .map(Log::getUserId)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
+        Map<Integer, Log> replyTargets = new HashMap<>();
+        Set<Integer> checkedReplies = new HashSet<>();
+        for (Log message : messages) {
+            Integer replyId = message.getReplyToMessageId();
+            if (Objects.isNull(replyId) || !checkedReplies.add(replyId)) {
+                continue;
+            }
+            Log target = byMessageId.get(replyId);
+            if (Objects.isNull(target) && Objects.nonNull(chatId)) {
+                target = logRepo.findFirstByChatIdAndMessageId(chatId, replyId).orElse(null);
+            }
+            if (Objects.nonNull(target)) {
+                replyTargets.put(replyId, target);
+                if (Objects.nonNull(target.getUserId())) {
+                    userIds.add(target.getUserId());
+                }
+            }
+        }
+
         Map<String, String> names = new HashMap<>();
         if (!userIds.isEmpty()) {
             for (UserNameDto user : logRepo.findNamesByIds(userIds)) {
@@ -229,6 +264,11 @@ public class SummaryService {
             }
         }
         Map<String, Integer> numbers = new LinkedHashMap<>();
+        for (Log message : messages) {
+            if (Objects.nonNull(message.getUserId())) {
+                numbers.putIfAbsent(message.getUserId(), numbers.size() + 1);
+            }
+        }
         List<String> lines = new ArrayList<>();
         for (Log message : messages) {
             String text = Objects.toString(message.getText(), "").replaceAll("\\s+", " ").trim();
@@ -242,11 +282,30 @@ public class SummaryService {
             if (Objects.isNull(message.getUserId())) {
                 author = "кто-то";
             } else {
-                numbers.putIfAbsent(message.getUserId(), numbers.size() + 1);
                 author = names.getOrDefault(message.getUserId(), message.getUserId())
                         + " [" + numbers.get(message.getUserId()) + "]";
             }
-            lines.add(author + ": " + text);
+            String reply = "";
+            if (Objects.nonNull(message.getReplyToMessageId())) {
+                Log target = replyTargets.get(message.getReplyToMessageId());
+                if (Objects.isNull(target)) {
+                    reply = "[в ответ на сообщение #" + message.getReplyToMessageId() + "] ";
+                } else {
+                    String targetAuthor = Objects.isNull(target.getUserId())
+                            ? "кто-то"
+                            : names.getOrDefault(target.getUserId(), target.getUserId());
+                    String targetText = Objects.toString(target.getText(), "")
+                            .replaceAll("\\s+", " ").trim();
+                    if (targetText.isEmpty()) {
+                        targetText = "<вложение>";
+                    }
+                    if (targetText.length() > maxMessageChars) {
+                        targetText = targetText.substring(0, maxMessageChars) + "…";
+                    }
+                    reply = "[в ответ на " + targetAuthor + ": " + targetText + "] ";
+                }
+            }
+            lines.add(author + ": " + reply + text);
         }
         return capLines(lines);
     }
@@ -275,6 +334,8 @@ public class SummaryService {
         String userPrompt = "Дата: " + day + ". Сообщений: " + messageCount + ".\n"
                 + "Переписка (каждая строка — «автор [номер]: сообщение»). "
                 + "Номера в квадратных скобках — разные люди; не путай тёзок и не выводи номера в ответе.\n"
+                + "Если строка содержит «[в ответ на автор: …]» — это ответ на конкретное сообщение, "
+                + "учитывай диалог и не считай строки монологами.\n"
                 + dialog;
         ModelAnswer answer = request(chatId, userPrompt);
         if (answer == null || answer.content == null || answer.content.isBlank()) {

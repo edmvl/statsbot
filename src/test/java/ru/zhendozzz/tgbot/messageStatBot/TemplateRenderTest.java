@@ -443,6 +443,9 @@ class TemplateRenderTest {
         when(message.getLastName()).thenReturn("Петров");
         when(message.getUserName()).thenReturn("ivan");
         when(message.getMessageId()).thenReturn(10);
+        when(message.getReplyToMessageId()).thenReturn(5);
+        when(message.getReplyAuthor()).thenReturn("Пётр");
+        when(message.getReplyPreview()).thenReturn("Исходное сообщение");
         when(message.getEditedAt()).thenReturn(LocalDateTime.of(2026, 10, 15, 15, 30));
         when(message.getDeleted()).thenReturn(true);
 
@@ -516,7 +519,9 @@ class TemplateRenderTest {
                 .contains("🗑 удалено")
                 .contains("is-deleted")
                 .contains("История изменений (1)")
-                .contains("Старый привет");
+                .contains("Старый привет")
+                .contains("Пётр")
+                .contains("Исходное сообщение");
 
         engine.process("subscriptions", context);
         engine.process("ads", context);

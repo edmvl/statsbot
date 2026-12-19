@@ -325,6 +325,28 @@ class SummaryServiceTest {
     }
 
     @Test
+    void dialogIncludesReplyContext() {
+        SummaryService service = service();
+        UserNameDto first = mock(UserNameDto.class);
+        when(first.getId()).thenReturn("1");
+        when(first.getName()).thenReturn("Иван");
+        UserNameDto second = mock(UserNameDto.class);
+        when(second.getId()).thenReturn("2");
+        when(second.getName()).thenReturn("Пётр");
+        when(logRepo.findNamesByIds(any())).thenReturn(List.of(first, second));
+
+        Log original = message("1", "привет");
+        original.setMessageId(10);
+        Log reply = message("2", "ответ");
+        reply.setMessageId(11);
+        reply.setReplyToMessageId(10);
+
+        String dialog = service.buildDialog(List.of(original, reply));
+
+        assertThat(dialog).contains("[в ответ на Иван: привет] ответ");
+    }
+
+    @Test
     void splitsLongSummaryIntoTelegramParts() {
         SummaryService service = service();
 
