@@ -19,6 +19,7 @@ import ru.zhendozzz.tgbot.messageStatBot.dto.SubscriptionGroupDto;
 import ru.zhendozzz.tgbot.messageStatBot.dto.TripViewDto;
 import ru.zhendozzz.tgbot.messageStatBot.entity.TgUser;
 import ru.zhendozzz.tgbot.messageStatBot.entity.BannedUser;
+import ru.zhendozzz.tgbot.messageStatBot.entity.BlacklistEntry;
 import ru.zhendozzz.tgbot.messageStatBot.entity.BlockedUser;
 import ru.zhendozzz.tgbot.messageStatBot.entity.ChatAction;
 import ru.zhendozzz.tgbot.messageStatBot.entity.FeedBack;
@@ -243,6 +244,29 @@ class TemplateRenderTest {
                 .contains("мат")
                 .contains("/app/chat-settings/123/words/8/delete")
                 .contains("name=\"word\"");
+    }
+
+    @Test
+    void rendersBlacklistBoard() {
+        TemplateEngine engine = engine();
+        WebContext context = webContext();
+        baseVars(context);
+
+        BlacklistEntry entry = new BlacklistEntry();
+        entry.setTargetUserId("777");
+        entry.setPhone("9123456789");
+        entry.setCarNumber("А123ВС116");
+        entry.setFeedbackId(5L);
+        entry.setCreatedAt(LocalDateTime.now());
+        context.setVariable("entries", List.of(entry));
+
+        String html = engine.process("blacklist", context);
+
+        assertThat(html)
+                .contains("Доска позора")
+                .contains("9123456789")
+                .contains("Жалоба #5")
+                .contains("/app/feedback-chat/5");
     }
 
     @Test

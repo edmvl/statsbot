@@ -66,6 +66,24 @@ public class AdminAuthGuard {
     }
 
     /**
+     * Доступ для любого пользователя, открывшего страницу из Telegram.
+     * Админские права не нужны, но подпись initData обязательна.
+     */
+    public boolean allowAnyTelegram(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        String initData = TelegramRequest.initData(request);
+        if (initData == null || initData.isEmpty()) {
+            writeBootstrap(response);
+            return false;
+        }
+        Long userId = authService.getVerifiedUserId(initData);
+        if (userId == null) {
+            writeBootstrap(response);
+            return false;
+        }
+        return true;
+    }
+
+    /**
      * true — супер-админ или администратор канала поездок.
      * В отличие от {@link #allow}, ничего не пишет в ответ (для проверок внутри страниц).
      */

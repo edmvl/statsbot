@@ -2,6 +2,8 @@ package ru.zhendozzz.tgbot.messageStatBot.rest;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import ru.zhendozzz.tgbot.messageStatBot.config.AdminAuthGuard;
@@ -31,6 +33,16 @@ public class BlacklistController {
         this.announcementService = announcementService;
         this.adminAuthGuard = adminAuthGuard;
         this.currentUserService = currentUserService;
+    }
+
+    /** Публичная доска позора: доступна любому пользователю, открывшему её из Telegram. */
+    @GetMapping("/app/blacklist")
+    public String board(HttpServletRequest request, HttpServletResponse response, Model model) throws IOException {
+        if (!adminAuthGuard.allowAnyTelegram(request, response)) {
+            return null;
+        }
+        model.addAttribute("entries", blacklistService.findAll());
+        return "blacklist";
     }
 
     @PostMapping("/app/feedback-chat/{id}/blacklist")

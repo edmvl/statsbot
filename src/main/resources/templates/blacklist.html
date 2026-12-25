@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Доска позора</title>
+    <script th:src="@{/js/telegram-web-app.js}" defer></script>
+    <script th:src="@{/js/app-back.js(v=13)}" data-back="/app" defer></script>
+    <link rel="stylesheet" th:href="@{/css/theme.css}">
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 20px 16px 48px;
+            background: var(--page-bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.5;
+        }
+        .container { max-width: 620px; margin: 0 auto; }
+        .header { margin-bottom: 20px; }
+        .header h1 { font-size: 25px; margin: 0 0 4px; }
+        .header p { margin: 0; font-size: 14px; color: var(--muted); }
+        .empty {
+            padding: 28px 16px;
+            text-align: center;
+            color: var(--muted);
+            background: var(--card-bg);
+            border: 1px solid var(--line-soft);
+            border-radius: var(--radius-lg);
+        }
+        .entry {
+            background: var(--card-bg);
+            border: 1px solid var(--line-soft);
+            border-radius: var(--radius-lg);
+            padding: 14px 16px;
+            margin-bottom: 10px;
+        }
+        .row {
+            display: flex;
+            gap: 8px;
+            align-items: baseline;
+            padding: 4px 0;
+            font-size: 15px;
+        }
+        .label {
+            flex: 0 0 auto;
+            min-width: 82px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+        .value { overflow-wrap: anywhere; }
+        .value a { color: var(--link); text-decoration: none; }
+        .value a:hover { text-decoration: underline; }
+        .meta {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 9px;
+            padding-top: 9px;
+            border-top: 1px solid var(--line-soft);
+            color: var(--muted);
+            font-size: 12px;
+        }
+        .meta a { color: var(--link); text-decoration: none; }
+    </style>
+</head>
+<body>
+<main class="container">
+    <header class="header">
+        <h1>☠️ Доска позора</h1>
+        <p>Пользователи, данные которых внесены по обращениям.</p>
+    </header>
+
+    <div class="empty" th:if="${#lists.isEmpty(entries)}">Пока никого нет.</div>
+
+    <article class="entry" th:each="entry : ${entries}">
+        <div class="row">
+            <span class="label">Пользователь</span>
+            <span class="value" th:if="${entry.targetUserId != null and !#strings.isEmpty(entry.targetUserId)}">
+                <a th:href="@{/app/reviews/{id}(id=${entry.targetUserId})}"
+                   th:text="'ID ' + ${entry.targetUserId}">ID 777</a>
+            </span>
+            <span class="value" th:if="${entry.targetUserId == null or #strings.isEmpty(entry.targetUserId)}">не указан</span>
+        </div>
+        <div class="row" th:if="${entry.phone != null and !#strings.isEmpty(entry.phone)}">
+            <span class="label">Телефон</span>
+            <span class="value" th:text="${entry.phone}">+7 912 345-67-89</span>
+        </div>
+        <div class="row" th:if="${entry.carNumber != null and !#strings.isEmpty(entry.carNumber)}">
+            <span class="label">Машина</span>
+            <span class="value" th:text="${entry.carNumber}">А123ВС116</span>
+        </div>
+        <div class="meta">
+            <span th:text="${entry.createdAt != null
+                    ? #temporals.format(entry.createdAt, 'dd.MM.yyyy HH:mm') : ''}">01.01.2026 12:00</span>
+            <a th:if="${entry.feedbackId != null}"
+               th:href="@{/app/feedback-chat/{id}(id=${entry.feedbackId})}"
+               th:text="'Жалоба #' + ${entry.feedbackId}">Жалоба #1</a>
+        </div>
+    </article>
+</main>
+</body>
+</html>

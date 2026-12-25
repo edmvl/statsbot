@@ -1,6 +1,7 @@
 package ru.zhendozzz.tgbot.messageStatBot.service;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import ru.zhendozzz.tgbot.messageStatBot.entity.FeedBack;
 import ru.zhendozzz.tgbot.messageStatBot.message_executor.MessageExecutor;
@@ -14,6 +15,9 @@ import java.util.Objects;
 @Service
 @Slf4j
 public class BlacklistAnnouncementService {
+
+    @Value("${telegram.bot.username:}")
+    private String botUsername;
 
     private final SettingsService settingsService;
     private final MessageExecutor messageExecutor;
@@ -64,7 +68,15 @@ public class BlacklistAnnouncementService {
             lines.add("🚗 " + feedback.getCarNumber().trim());
         }
         lines.add("Проверить можно, отправив номер телефона или машины в личные сообщения боту.");
+        lines.add("Доска позора: " + boardUrl());
         lines.add("Жалоба: " + FeedbackService.FEEDBACK_URL + feedback.getId());
         return String.join("\n", lines);
+    }
+
+    private String boardUrl() {
+        String bot = Objects.toString(botUsername, "").replace("@", "");
+        return bot.isBlank()
+                ? BlacklistService.BOARD_URL
+                : "https://t.me/" + bot + "?startapp=blacklist";
     }
 }

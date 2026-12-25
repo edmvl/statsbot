@@ -84,6 +84,11 @@
                 return false;
             }
             url = '/app/graffiti';
+        } else if (param === 'blacklist') {
+            if (!ensureAuthCookie()) {
+                return false;
+            }
+            url = '/app/blacklist';
         } else {
             return false;
         }

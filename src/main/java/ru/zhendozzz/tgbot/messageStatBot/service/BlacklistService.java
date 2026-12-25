@@ -17,6 +17,9 @@ import java.util.Set;
 @Service
 public class BlacklistService {
 
+    /** Публичная страница доски позора (только из Telegram). */
+    public static final String BOARD_URL = "https://api.zhendozzz.ru/app/blacklist";
+
     private final BlacklistEntryRepo repo;
     private final FeedBackRepo feedBackRepo;
 

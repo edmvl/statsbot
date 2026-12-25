@@ -1,6 +1,7 @@
 package ru.zhendozzz.tgbot.messageStatBot.service;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
 import org.telegram.telegrambots.meta.api.objects.Chat;
@@ -23,6 +24,9 @@ import java.util.Set;
 @Order(50)
 @Slf4j
 public class BlacklistNotifyService implements NeedProcessMessage {
+
+    @Value("${telegram.bot.username:}")
+    private String botUsername;
 
     private final SettingsService settingsService;
     private final BlacklistService blacklistService;
@@ -107,6 +111,14 @@ public class BlacklistNotifyService implements NeedProcessMessage {
         for (Long feedbackId : feedbackIds) {
             text.append(FeedbackService.FEEDBACK_URL).append(feedbackId).append("\n");
         }
+        text.append("Доска позора: ").append(boardUrl());
         return text.toString().trim();
+    }
+
+    private String boardUrl() {
+        String bot = Objects.toString(botUsername, "").replace("@", "");
+        return bot.isBlank()
+                ? BlacklistService.BOARD_URL
+                : "https://t.me/" + bot + "?startapp=blacklist";
     }
 }
