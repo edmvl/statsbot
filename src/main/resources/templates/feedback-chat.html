@@ -364,6 +364,31 @@
             margin-bottom: 8px;
         }
 
+        .contact-editor .field-label {
+            display: block;
+            font-weight: 600;
+            font-size: 14px;
+            margin-bottom: 8px;
+        }
+
+        .contact-editor input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 10px 12px;
+            margin-bottom: 12px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            background: var(--inner-bg);
+            color: var(--text);
+            font: inherit;
+            font-size: 14px;
+        }
+
+        .contact-editor input:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
         .user-picker {
             display: flex;
             gap: 8px;
@@ -554,6 +579,21 @@
         <input type="hidden" name="targetUserId" id="targetUserId"
                th:value="${feedback.targetUserId != null ? feedback.targetUserId : ''}"/>
         <button type="submit" class="submit-btn">Сохранить</button>
+    </form>
+</section>
+
+<!-- Телефон и номер машины для доски позора — только админ -->
+<section class="card contact-editor" th:if="${isAdmin != null and isAdmin}">
+    <form method="post" th:action="@{/app/feedback-chat/{id}/contacts(id=${feedback.id})}">
+        <label class="field-label" for="feedbackPhone">Номер телефона</label>
+        <input id="feedbackPhone" name="phone" maxlength="32" autocomplete="off"
+               placeholder="Например: +7 912 345-67-89"
+               th:value="${feedback.phone != null ? feedback.phone : ''}"/>
+        <label class="field-label" for="feedbackCarNumber">Номер машины</label>
+        <input id="feedbackCarNumber" name="carNumber" maxlength="32" autocomplete="off"
+               placeholder="Например: А123ВС 116"
+               th:value="${feedback.carNumber != null ? feedback.carNumber : ''}"/>
+        <button type="submit" class="submit-btn">Сохранить контакты</button>
     </form>
 </section>
 

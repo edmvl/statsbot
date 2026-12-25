@@ -66,6 +66,18 @@ class FeedbackServiceTest {
     }
 
     @Test
+    void updateContactsSavesPhoneAndCar() {
+        FeedBack feedback = feedback(7L, "777");
+        when(feedBackRepo.findById(7L)).thenReturn(Optional.of(feedback));
+
+        service.updateContacts(7L, "+7 912 345-67-89", "А123ВС 116");
+
+        assertThat(feedback.getPhone()).isEqualTo("+7 912 345-67-89");
+        assertThat(feedback.getCarNumber()).isEqualTo("А123ВС 116");
+        verify(feedBackRepo).save(feedback);
+    }
+
+    @Test
     void processFeedbackStoresTargetUser() {
         when(logRepo.findUserNameByUserId("42")).thenReturn(List.of("Пётр"));
         when(feedBackRepo.save(any(FeedBack.class))).thenAnswer(invocation -> {

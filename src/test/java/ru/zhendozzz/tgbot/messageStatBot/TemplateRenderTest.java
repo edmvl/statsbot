@@ -310,7 +310,9 @@ class TemplateRenderTest {
                 .contains("Номер телефона")
                 .contains("Номер машины");
         String feedbackChatHtml = engine.process("feedback-chat", context);
-        assertThat(feedbackChatHtml).contains("Внести данные в чёрный список");
+        assertThat(feedbackChatHtml)
+                .contains("Внести данные в чёрный список")
+                .contains("Сохранить контакты");
 
         // Обращение с указанным пользователем: кнопка «Заблокировать», затем состояние «заблокирован».
         feedback.setTargetUserId("777");

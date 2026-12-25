@@ -38,11 +38,11 @@ public class BlacklistService {
      * обращению ничего не дублирует. Одна запись может содержать сразу пользователя,
      * телефон и номер машины; у человека за разные обращения записей может быть много.
      */
-    public void addFromFeedback(Long feedbackId, String adminId) {
+    public boolean addFromFeedback(Long feedbackId, String adminId) {
         FeedBack feedback = feedBackRepo.findById(feedbackId)
                 .orElseThrow(() -> new IllegalArgumentException("Обращение не найдено"));
         if (repo.existsByFeedbackId(feedbackId)) {
-            return;
+            return false;
         }
         String target = Objects.toString(feedback.getTargetUserId(), "").trim();
         String phone = BlacklistNormalizer.normalizePhone(feedback.getPhone());
@@ -60,6 +60,7 @@ public class BlacklistService {
         entry.setCreatedBy(adminId);
         entry.setCreatedAt(LocalDateTime.now());
         repo.save(entry);
+        return true;
     }
 
     /**

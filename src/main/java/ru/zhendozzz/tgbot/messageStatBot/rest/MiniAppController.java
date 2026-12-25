@@ -692,6 +692,28 @@ public class MiniAppController {
         return null;
     }
 
+    /** Админ добавляет или меняет телефон и номер машины в обращении. */
+    @PostMapping("/feedback-chat/{id}/contacts")
+    public String updateFeedbackContacts(
+            @PathVariable("id") Long feedbackId,
+            @RequestParam(value = "phone", required = false) String phone,
+            @RequestParam(value = "carNumber", required = false) String carNumber,
+            HttpServletRequest request,
+            HttpServletResponse httpServletResponse
+    ) throws IOException {
+        if (!adminAuthGuard.allow(request, httpServletResponse, true)) {
+            return null;
+        }
+        try {
+            feedbackService.updateContacts(feedbackId, phone, carNumber);
+        } catch (IllegalArgumentException e) {
+            httpServletResponse.sendError(HttpServletResponse.SC_BAD_REQUEST, e.getMessage());
+            return null;
+        }
+        httpServletResponse.sendRedirect("/app/feedback-chat/" + feedbackId);
+        return null;
+    }
+
     /** Закрыть обращение с причиной (отказ) — автору уходит сообщение. */
     @PostMapping("/feedback-chat/{id}/close")
     public String closeFeedback(

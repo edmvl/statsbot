@@ -32,10 +32,11 @@ class BlacklistServiceTest {
         feedback.setCarNumber("а123вс 116");
         when(feedBackRepo.findById(7L)).thenReturn(Optional.of(feedback));
 
-        service.addFromFeedback(7L, "42");
+        boolean added = service.addFromFeedback(7L, "42");
 
         ArgumentCaptor<BlacklistEntry> captor = ArgumentCaptor.forClass(BlacklistEntry.class);
         verify(repo).save(captor.capture());
+        assertThat(added).isTrue();
         assertThat(captor.getValue().getTargetUserId()).isEqualTo("777");
         assertThat(captor.getValue().getPhone()).isEqualTo("9123456789");
         assertThat(captor.getValue().getCarNumber()).isEqualTo("А123ВС116");
@@ -47,8 +48,9 @@ class BlacklistServiceTest {
         when(feedBackRepo.findById(7L)).thenReturn(Optional.of(new FeedBack()));
         when(repo.existsByFeedbackId(7L)).thenReturn(true);
 
-        service.addFromFeedback(7L, "42");
+        boolean added = service.addFromFeedback(7L, "42");
 
+        assertThat(added).isFalse();
         verify(repo, never()).save(org.mockito.ArgumentMatchers.any());
     }
 

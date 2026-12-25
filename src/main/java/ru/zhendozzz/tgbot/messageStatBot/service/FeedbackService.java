@@ -124,6 +124,15 @@ public class FeedbackService {
         return feedBackRepo.findById(id).orElse(null);
     }
 
+    /** Админ добавляет или меняет телефон и номер машины в обращении. */
+    public void updateContacts(Long feedbackId, String phone, String carNumber) {
+        FeedBack feedback = feedBackRepo.findById(feedbackId)
+                .orElseThrow(() -> new IllegalArgumentException("Обращение не найдено"));
+        feedback.setPhone(limit(phone, 32));
+        feedback.setCarNumber(limit(carNumber, 32));
+        feedBackRepo.save(feedback);
+    }
+
     public List<FeedBackChat> findChatByFeedbackId(Long feedbackId) {
         return feedBackChatRepo.findByFeedbackId(feedbackId);
     }

@@ -1,9 +1,11 @@
 package ru.zhendozzz.tgbot.messageStatBot.rest;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import ru.zhendozzz.tgbot.messageStatBot.config.AdminAuthGuard;
+import ru.zhendozzz.tgbot.messageStatBot.service.BlacklistAnnouncementService;
 import ru.zhendozzz.tgbot.messageStatBot.service.BlacklistService;
 import ru.zhendozzz.tgbot.messageStatBot.service.CurrentUserService;
 
@@ -13,16 +15,20 @@ import java.io.IOException;
 
 /** Внесение данных обращения в чёрный список — админ канала поездок или супер-админ. */
 @Controller
+@Slf4j
 public class BlacklistController {
 
     private final BlacklistService blacklistService;
+    private final BlacklistAnnouncementService announcementService;
     private final AdminAuthGuard adminAuthGuard;
     private final CurrentUserService currentUserService;
 
     public BlacklistController(BlacklistService blacklistService,
+                               BlacklistAnnouncementService announcementService,
                                AdminAuthGuard adminAuthGuard,
                                CurrentUserService currentUserService) {
         this.blacklistService = blacklistService;
+        this.announcementService = announcementService;
         this.adminAuthGuard = adminAuthGuard;
         this.currentUserService = currentUserService;
     }
@@ -43,7 +49,15 @@ public class BlacklistController {
             return null;
         }
         try {
-            blacklistService.addFromFeedback(feedbackId, adminId);
+            boolean added = blacklistService.addFromFeedback(feedbackId, adminId);
+            if (added) {
+                try {
+                    announcementService.announce(feedbackId);
+                } catch (RuntimeException e) {
+                    log.warn("Не удалось отправить анонс доски позора по обращению {}: {}",
+                            feedbackId, e.getMessage());
+                }
+            }
         } catch (IllegalArgumentException e) {
             httpServletResponse.sendError(HttpServletResponse.SC_BAD_REQUEST, e.getMessage());
             return null;

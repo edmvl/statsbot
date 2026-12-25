@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
 public final class BlacklistNormalizer {
 
     private static final Pattern PHONE_CANDIDATE = Pattern.compile(
-            "(?<!\\d)(?:\\+?7|8)?[\\s\\-()]*\\d[\\d\\s\\-()]{8,}\\d");
+            "(?<!\\d)(?:\\+?7|8)?[\\s\\-().]*\\d(?:[\\s\\-().]*\\d){9}(?!\\d)");
 
     private BlacklistNormalizer() {
     }
@@ -45,7 +45,31 @@ public final class BlacklistNormalizer {
         if (value == null) {
             return "";
         }
-        return value.toUpperCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]", "");
+        String upper = value.toUpperCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]", "");
+        StringBuilder result = new StringBuilder(upper.length());
+        for (int i = 0; i < upper.length(); i++) {
+            result.append(cyrillicLookalike(upper.charAt(i)));
+        }
+        return result.toString();
+    }
+
+    /** Латинские буквы, которые на номерных знаках выглядят как кириллические. */
+    private static char cyrillicLookalike(char c) {
+        return switch (c) {
+            case 'A' -> 'А';
+            case 'B' -> 'В';
+            case 'C' -> 'С';
+            case 'E' -> 'Е';
+            case 'H' -> 'Н';
+            case 'K' -> 'К';
+            case 'M' -> 'М';
+            case 'O' -> 'О';
+            case 'P' -> 'Р';
+            case 'T' -> 'Т';
+            case 'X' -> 'Х';
+            case 'Y' -> 'У';
+            default -> c;
+        };
     }
 
     public static boolean mentionsId(String text, String id) {
