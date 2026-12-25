@@ -52,12 +52,19 @@ public class FeedbackService {
     }
 
     public String processFeedback(String complaint, String userId, String targetUserId, List<MultipartFile> files) {
+        return processFeedback(complaint, userId, targetUserId, null, null, files);
+    }
+
+    public String processFeedback(String complaint, String userId, String targetUserId,
+                                  String phone, String carNumber, List<MultipartFile> files) {
         FeedBack feedBack = new FeedBack();
         feedBack.setUserId(userId);
         String userName = userName(userId);
         feedBack.setUserName(userName);
         feedBack.setDescription(complaint);
         feedBack.setDateTime(LocalDateTime.now());
+        feedBack.setPhone(limit(phone, 32));
+        feedBack.setCarNumber(limit(carNumber, 32));
 
         String targetName = null;
         if (!isBlank(targetUserId)) {
@@ -333,5 +340,13 @@ public class FeedbackService {
 
     private boolean isBlank(String value) {
         return Objects.isNull(value) || value.trim().isEmpty();
+    }
+
+    private String limit(String value, int max) {
+        if (isBlank(value)) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.length() > max ? trimmed.substring(0, max) : trimmed;
     }
 }

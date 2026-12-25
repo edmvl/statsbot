@@ -37,6 +37,14 @@ public class FeedBack {
     @Column(name = "target_user_name")
     String targetUserName;
 
+    /** Необязательный телефон, указанный в обращении для чёрного списка. */
+    @Column(name = "phone")
+    String phone;
+
+    /** Необязательный номер машины, указанный в обращении для чёрного списка. */
+    @Column(name = "car_number")
+    String carNumber;
+
     /** Причина закрытия (отказа) — показывается автору обращения. */
     @Column(name = "close_reason")
     String closeReason;

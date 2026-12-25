@@ -48,6 +48,24 @@ class FeedbackServiceTest {
     }
 
     @Test
+    void processFeedbackStoresPhoneAndCar() {
+        when(logRepo.findUserNameByUserId("42")).thenReturn(List.of("Пётр"));
+        when(feedBackRepo.save(any(FeedBack.class))).thenAnswer(invocation -> {
+            FeedBack feedback = invocation.getArgument(0);
+            feedback.setId(9L);
+            return feedback;
+        });
+        when(feedBackRepo.getTripGroupAdmins()).thenReturn(List.of());
+
+        service.processFeedback("текст", "42", null, "+7 912 345-67-89", "А123ВС 116", List.of());
+
+        ArgumentCaptor<FeedBack> captor = ArgumentCaptor.forClass(FeedBack.class);
+        verify(feedBackRepo).save(captor.capture());
+        assertThat(captor.getValue().getPhone()).isEqualTo("+7 912 345-67-89");
+        assertThat(captor.getValue().getCarNumber()).isEqualTo("А123ВС 116");
+    }
+
+    @Test
     void processFeedbackStoresTargetUser() {
         when(logRepo.findUserNameByUserId("42")).thenReturn(List.of("Пётр"));
         when(feedBackRepo.save(any(FeedBack.class))).thenAnswer(invocation -> {

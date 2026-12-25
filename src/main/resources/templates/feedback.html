@@ -68,6 +68,23 @@
             border-color: var(--tg-theme-button-color, #2481cc);
         }
 
+        .contact-input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 12px;
+            border: 1px solid var(--tg-theme-hint-color, #999999);
+            border-radius: 12px;
+            background: var(--tg-theme-bg-color, #ffffff);
+            color: var(--tg-theme-text-color, #000000);
+            font-size: 16px;
+            font-family: inherit;
+        }
+
+        .contact-input:focus {
+            outline: none;
+            border-color: var(--tg-theme-button-color, #2481cc);
+        }
+
         .file-upload {
             border: 2px dashed var(--tg-theme-hint-color, #999999);
             border-radius: 12px;
@@ -348,6 +365,20 @@
         </div>
 
         <div class="form-group">
+            <label for="phone">Номер телефона</label>
+            <input type="tel" id="phone" name="phone" class="contact-input" maxlength="32"
+                   placeholder="Например: +7 912 345-67-89" autocomplete="off"/>
+            <div class="field-hint">Необязательно: попадёт в чёрный список вместе с обращением</div>
+        </div>
+
+        <div class="form-group">
+            <label for="carNumber">Номер машины</label>
+            <input type="text" id="carNumber" name="carNumber" class="contact-input" maxlength="32"
+                   placeholder="Например: А123ВС 116" autocomplete="off"/>
+            <div class="field-hint">Необязательно: попадёт в чёрный список вместе с обращением</div>
+        </div>
+
+        <div class="form-group">
             <label>Прикрепить файлы</label>
             <div class="file-upload" id="fileUploadArea">
                 <div class="file-upload-placeholder">
@@ -618,6 +649,14 @@
             const targetUserId = $targetUserId.val();
             if (targetUserId) {
                 formData.append('targetUserId', targetUserId);
+            }
+            const phone = $('#phone').val().trim();
+            if (phone) {
+                formData.append('phone', phone);
+            }
+            const carNumber = $('#carNumber').val().trim();
+            if (carNumber) {
+                formData.append('carNumber', carNumber);
             }
 
             // Добавление файлов

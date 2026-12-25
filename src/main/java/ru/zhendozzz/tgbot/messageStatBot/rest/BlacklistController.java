@@ -1,0 +1,54 @@
+package ru.zhendozzz.tgbot.messageStatBot.rest;
+
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import ru.zhendozzz.tgbot.messageStatBot.config.AdminAuthGuard;
+import ru.zhendozzz.tgbot.messageStatBot.service.BlacklistService;
+import ru.zhendozzz.tgbot.messageStatBot.service.CurrentUserService;
+
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import java.io.IOException;
+
+/** Внесение данных обращения в чёрный список — админ канала поездок или супер-админ. */
+@Controller
+public class BlacklistController {
+
+    private final BlacklistService blacklistService;
+    private final AdminAuthGuard adminAuthGuard;
+    private final CurrentUserService currentUserService;
+
+    public BlacklistController(BlacklistService blacklistService,
+                               AdminAuthGuard adminAuthGuard,
+                               CurrentUserService currentUserService) {
+        this.blacklistService = blacklistService;
+        this.adminAuthGuard = adminAuthGuard;
+        this.currentUserService = currentUserService;
+    }
+
+    @PostMapping("/app/feedback-chat/{id}/blacklist")
+    public String addToBlacklist(
+            @PathVariable("id") Long feedbackId,
+            HttpServletRequest request,
+            HttpServletResponse httpServletResponse
+    ) throws IOException {
+        if (!adminAuthGuard.allow(request, httpServletResponse, true)) {
+            return null;
+        }
+        String adminId = currentUserService.idAsString(request);
+        if (adminId == null) {
+            httpServletResponse.sendError(HttpServletResponse.SC_FORBIDDEN,
+                    "Откройте приложение через Telegram");
+            return null;
+        }
+        try {
+            blacklistService.addFromFeedback(feedbackId, adminId);
+        } catch (IllegalArgumentException e) {
+            httpServletResponse.sendError(HttpServletResponse.SC_BAD_REQUEST, e.getMessage());
+            return null;
+        }
+        httpServletResponse.sendRedirect("/app/feedback-chat/" + feedbackId);
+        return null;
+    }
+}

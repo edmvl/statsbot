@@ -67,6 +67,8 @@ public class FeedbackController {
     public ResponseEntity<ApiResponse> submitFeedback(
             @RequestPart("complaint") String complaint,
             @RequestPart(value = "targetUserId", required = false) String targetUserId,
+            @RequestPart(value = "phone", required = false) String phone,
+            @RequestPart(value = "carNumber", required = false) String carNumber,
             @RequestPart(value = "files", required = false) List<MultipartFile> files,
             HttpServletRequest request) {
 
@@ -82,7 +84,8 @@ public class FeedbackController {
         }
 
         try {
-            String feedbackId = feedbackService.processFeedback(complaint, userId, targetUserId, files);
+            String feedbackId = feedbackService.processFeedback(complaint, userId, targetUserId,
+                    phone, carNumber, files);
             return ResponseEntity.ok(
                     new ApiResponse(true, "Обращение успешно отправлено", feedbackId)
             );

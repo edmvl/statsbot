@@ -188,6 +188,19 @@
             filter: brightness(0.92);
         }
 
+        .feedback-contacts {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 16px;
+            margin-top: 12px;
+            font-size: 14px;
+            color: var(--muted);
+        }
+
+        .feedback-contacts span {
+            color: var(--text);
+        }
+
         h2 {
             font-size: 15px;
             text-transform: uppercase;
@@ -504,6 +517,14 @@
 
 <section class="card">
     <p class="description" th:text="${feedback.description}">Текст обращения</p>
+    <div class="feedback-contacts"
+         th:if="${(feedback.phone != null and !#strings.isEmpty(feedback.phone))
+                  or (feedback.carNumber != null and !#strings.isEmpty(feedback.carNumber))}">
+        <span th:if="${feedback.phone != null and !#strings.isEmpty(feedback.phone)}"
+              th:text="'📞 ' + ${feedback.phone}">📞 +7 912 345-67-89</span>
+        <span th:if="${feedback.carNumber != null and !#strings.isEmpty(feedback.carNumber)}"
+              th:text="'🚗 ' + ${feedback.carNumber}">🚗 А123ВС 116</span>
+    </div>
     <div class="gallery" th:if="${!#lists.isEmpty(files)}">
         <div class="gallery-item" th:each="file : ${files}">
             <img th:src="@{/images(name=${file}, id=${feedback.id})}" alt=""/>
@@ -557,6 +578,18 @@
           th:action="@{/app/feedback-chat/{id}/ban(id=${feedback.id})}"
           onsubmit="return confirm('Заблокировать пользователя в чате поездок?');">
         <button type="submit" class="ban-btn">🚫 Заблокировать</button>
+    </form>
+</div>
+
+<!-- Внесение в чёрный список: только админам и только если есть что вносить -->
+<div class="ban-row"
+     th:if="${isAdmin != null and isAdmin and (feedback.targetUserId != null
+              or (feedback.phone != null and !#strings.isEmpty(feedback.phone))
+              or (feedback.carNumber != null and !#strings.isEmpty(feedback.carNumber)))}">
+    <form method="post"
+          th:action="@{/app/feedback-chat/{id}/blacklist(id=${feedback.id})}"
+          onsubmit="return confirm('Внести пользователя, телефон и номер машины в чёрный список?');">
+        <button type="submit" class="ban-btn">☠️ Внести данные в чёрный список</button>
     </form>
 </div>
 

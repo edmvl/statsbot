@@ -148,6 +148,8 @@ class TemplateRenderTest {
         feedback.setUserId("100");
         feedback.setUserName("Иван Петров");
         feedback.setDescription("Не пришёл на встречу");
+        feedback.setPhone("+7 912 345-67-89");
+        feedback.setCarNumber("А123ВС 116");
         context.setVariable("feedback", feedback);
         context.setVariable("feedBackChatList", List.of());
         context.setVariable("files", List.of());
@@ -293,6 +295,8 @@ class TemplateRenderTest {
         feedback.setUserId("100");
         feedback.setUserName("Иван Петров");
         feedback.setDescription("Не пришёл на встречу");
+        feedback.setPhone("+7 912 345-67-89");
+        feedback.setCarNumber("А123ВС 116");
         context.setVariable("feedback", feedback);
         context.setVariable("feedBackChatList", List.of());
         context.setVariable("files", List.of("screenshot.jpg"));
@@ -301,8 +305,12 @@ class TemplateRenderTest {
         context.setVariable("isOwner", false);
 
         engine.process("chat-settings", context);
-        engine.process("feedback", context);
-        engine.process("feedback-chat", context);
+        String feedbackHtml = engine.process("feedback", context);
+        assertThat(feedbackHtml)
+                .contains("Номер телефона")
+                .contains("Номер машины");
+        String feedbackChatHtml = engine.process("feedback-chat", context);
+        assertThat(feedbackChatHtml).contains("Внести данные в чёрный список");
 
         // Обращение с указанным пользователем: кнопка «Заблокировать», затем состояние «заблокирован».
         feedback.setTargetUserId("777");
