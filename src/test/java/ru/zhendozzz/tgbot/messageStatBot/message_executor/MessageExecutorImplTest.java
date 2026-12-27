@@ -6,6 +6,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.telegram.telegrambots.meta.api.methods.groupadministration.GetChatMember;
 import org.telegram.telegrambots.meta.api.methods.groupadministration.RestrictChatMember;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
+import org.telegram.telegrambots.meta.api.methods.updatingmessages.EditMessageText;
 import org.telegram.telegrambots.meta.api.objects.ApiResponse;
 import org.telegram.telegrambots.meta.api.objects.Message;
 import org.telegram.telegrambots.meta.api.objects.chatmember.ChatMemberRestricted;
@@ -137,6 +138,51 @@ class MessageExecutorImplTest {
         impl.sendMessage("-100500", "текст");
 
         verify(settings, never()).markUnavailable(any());
+    }
+
+    @Test
+    void editsMessageText() throws TelegramApiException {
+        MessageExecutorImpl impl = new MessageExecutorImpl();
+        MyTelegramBot bot = mock(MyTelegramBot.class);
+        impl.setMyTelegramBot(bot);
+
+        EditMessageResult result = impl.editMessage("-100123", 42, "Новый текст");
+
+        assertThat(result).isEqualTo(EditMessageResult.EDITED);
+        ArgumentCaptor<EditMessageText> captor = ArgumentCaptor.forClass(EditMessageText.class);
+        verify(bot).execute(captor.capture());
+        EditMessageText request = captor.getValue();
+        assertThat(request.getChatId()).isEqualTo("-100123");
+        assertThat(request.getMessageId()).isEqualTo(42);
+        assertThat(request.getText()).isEqualTo("Новый текст");
+    }
+
+    @Test
+    void treatsNotModifiedMessageAsEdited() throws TelegramApiException {
+        MessageExecutorImpl impl = new MessageExecutorImpl();
+        MyTelegramBot bot = mock(MyTelegramBot.class);
+        impl.setMyTelegramBot(bot);
+        doThrow(new TelegramApiRequestException(
+                "Bad Request: message is not modified",
+                response(400, "Bad Request: message is not modified")))
+                .when(bot).execute(any(EditMessageText.class));
+
+        assertThat(impl.editMessage("-100123", 42, "Тот же текст"))
+                .isEqualTo(EditMessageResult.EDITED);
+    }
+
+    @Test
+    void treatsMissingMessageAsNotFound() throws TelegramApiException {
+        MessageExecutorImpl impl = new MessageExecutorImpl();
+        MyTelegramBot bot = mock(MyTelegramBot.class);
+        impl.setMyTelegramBot(bot);
+        doThrow(new TelegramApiRequestException(
+                "Bad Request: message to edit not found",
+                response(400, "Bad Request: message to edit not found")))
+                .when(bot).execute(any(EditMessageText.class));
+
+        assertThat(impl.editMessage("-100123", 42, "Новый текст"))
+                .isEqualTo(EditMessageResult.NOT_FOUND);
     }
 
     @Test

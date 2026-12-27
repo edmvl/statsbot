@@ -8,7 +8,9 @@ import ru.zhendozzz.tgbot.messageStatBot.dto.ApiResponse;
 import ru.zhendozzz.tgbot.messageStatBot.dto.NotifyRequest;
 import ru.zhendozzz.tgbot.messageStatBot.dto.TgDeleteRequest;
 import ru.zhendozzz.tgbot.messageStatBot.dto.TgMessage;
+import ru.zhendozzz.tgbot.messageStatBot.dto.TripEditRequest;
 import ru.zhendozzz.tgbot.messageStatBot.dto.TripPostRequest;
+import ru.zhendozzz.tgbot.messageStatBot.message_executor.EditMessageResult;
 import ru.zhendozzz.tgbot.messageStatBot.service.SuperAdminNotifyService;
 import ru.zhendozzz.tgbot.messageStatBot.service.TripChannelNotifyService;
 
@@ -49,6 +51,38 @@ class SuperAdminNotifyControllerTest {
                 .containsEntry("chatId", -100123L)
                 .containsEntry("messageId", 42);
         verify(tripService).send("Текст");
+    }
+
+    @Test
+    void editsTripChannelPost() {
+        when(tripService.edit(-100123L, 42, "Новый текст")).thenReturn(EditMessageResult.EDITED);
+        TripEditRequest request = new TripEditRequest();
+        request.setChatId(-100123L);
+        request.setMessageId(42);
+        request.setText("Новый текст");
+
+        ResponseEntity<java.util.Map<String, Object>> response =
+                controller.tripEdit(request, http("176.193.70.219"));
+
+        assertThat(response.getStatusCodeValue()).isEqualTo(200);
+        assertThat(response.getBody())
+                .containsEntry("chatId", -100123L)
+                .containsEntry("messageId", 42);
+        verify(tripService).edit(-100123L, 42, "Новый текст");
+    }
+
+    @Test
+    void reportsMissingTripChannelPost() {
+        when(tripService.edit(-100123L, 42, "Новый текст")).thenReturn(EditMessageResult.NOT_FOUND);
+        TripEditRequest request = new TripEditRequest();
+        request.setChatId(-100123L);
+        request.setMessageId(42);
+        request.setText("Новый текст");
+
+        ResponseEntity<java.util.Map<String, Object>> response =
+                controller.tripEdit(request, http("176.193.70.219"));
+
+        assertThat(response.getStatusCodeValue()).isEqualTo(404);
     }
 
     @Test

@@ -15,7 +15,9 @@ import ru.zhendozzz.tgbot.messageStatBot.dto.ApiResponse;
 import ru.zhendozzz.tgbot.messageStatBot.dto.NotifyRequest;
 import ru.zhendozzz.tgbot.messageStatBot.dto.TgDeleteRequest;
 import ru.zhendozzz.tgbot.messageStatBot.dto.TgMessage;
+import ru.zhendozzz.tgbot.messageStatBot.dto.TripEditRequest;
 import ru.zhendozzz.tgbot.messageStatBot.dto.TripPostRequest;
+import ru.zhendozzz.tgbot.messageStatBot.message_executor.EditMessageResult;
 import ru.zhendozzz.tgbot.messageStatBot.service.SuperAdminNotifyService;
 import ru.zhendozzz.tgbot.messageStatBot.service.TripChannelNotifyService;
 
@@ -107,6 +109,50 @@ public class SuperAdminNotifyController {
                     .body(Map.of("success", false, "message", e.getMessage()));
         } catch (Exception e) {
             log.error("notify: не удалось переслать пост в канал поездок: {}", e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                    .body(Map.of("success", false, "message", "telegram error"));
+        }
+    }
+
+    @PostMapping("/trip-edit")
+    public ResponseEntity<Map<String, Object>> tripEdit(
+            @RequestBody TripEditRequest request,
+            HttpServletRequest httpRequest
+    ) {
+        if (!isAllowed(httpRequest)) {
+            log.warn("notify: отказ доступа к редактированию поста с ip={}", clientIp(httpRequest));
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("success", false, "message", "forbidden"));
+        }
+        if (request == null || request.getChatId() == 0 || request.getMessageId() == 0) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("success", false, "message", "invalid message"));
+        }
+        String text = request.getText();
+        if (!StringUtils.hasText(text) || text.length() > 4_000) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("success", false, "message", "invalid text"));
+        }
+        try {
+            EditMessageResult result = tripChannelNotifyService.edit(
+                    request.getChatId(), request.getMessageId(), text.trim());
+            if (result == EditMessageResult.NOT_FOUND) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body(Map.of("success", false, "message", "message not found"));
+            }
+            if (result == EditMessageResult.FAILED) {
+                return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                        .body(Map.of("success", false, "message", "telegram error"));
+            }
+            return ResponseEntity.ok(Map.of(
+                    "success", true,
+                    "chatId", request.getChatId(),
+                    "messageId", request.getMessageId()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("success", false, "message", e.getMessage()));
+        } catch (Exception e) {
+            log.error("notify: не удалось отредактировать пост в канале поездок: {}", e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
                     .body(Map.of("success", false, "message", "telegram error"));
         }

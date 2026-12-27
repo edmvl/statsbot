@@ -188,3 +188,16 @@ App с `initData`). **Работает только в личных чатах**
 равно удаляется. Не трогает супер-админа, админов чата и анонимных админов
 (`GroupAnonymousBot`, `senderChat`). После удаления ставит пометку в лог. Команды
 `.цензура` больше нет; слова хранятся в `words` с `chat_id` (V39).
+
+## API уведомлений для srv1
+
+`/api/notify/**` закрыт списком доверенных IP (`notify.allowed-ips`, по умолчанию srv1)
+и опциональным заголовком `X-Notify-Token`. Используется findTrip и VK-ботом.
+
+- `POST /api/notify/trip-post` `{text}` — отправить пост в канал поездок и вернуть
+  `chatId`/`messageId`.
+- `POST /api/notify/trip-edit` `{chatId,messageId,text}` — изменить текст поста;
+  `404 message not found`, если сообщение удалено или недоступно.
+- `POST /api/notify/tg-delete` `{chatId,messageId}` — удалить пост.
+- `POST /api/notify/superadmin` — отправить сообщение супер-админу.
+- `GET /api/notify/open` — HTML-переходник в приложение VK.

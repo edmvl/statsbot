@@ -37,6 +37,9 @@ public interface MessageExecutor {
     /** Меняет inline-клавиатуру уже отправленного сообщения (например, счётчик участников). */
     void editMessageReplyMarkup(String chatId, Integer messageId, InlineKeyboardMarkup replyMarkup);
 
+    /** Меняет текст уже отправленного сообщения. */
+    EditMessageResult editMessage(String chatId, Integer messageId, String text);
+
     Integer sendMessage(Long chatId, String text, Integer replyMessageId);
 
     Integer sendMessageWithoutPreview(String chatId, String text);

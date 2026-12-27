@@ -3,6 +3,7 @@ package ru.zhendozzz.tgbot.messageStatBot.service;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import ru.zhendozzz.tgbot.messageStatBot.dto.TgMessage;
+import ru.zhendozzz.tgbot.messageStatBot.message_executor.EditMessageResult;
 import ru.zhendozzz.tgbot.messageStatBot.message_executor.MessageExecutor;
 
 /**
@@ -37,5 +38,14 @@ public class TripChannelNotifyService {
             throw new IllegalArgumentException("чат не является каналом поездок");
         }
         messageExecutor.deleteMessage(chatId, messageId);
+    }
+
+    /** Меняет текст ранее отправленного поста в канале поездок. */
+    public EditMessageResult edit(long chatId, int messageId, String text) {
+        String tripChatId = settingsService.findTripChannelId();
+        if (!StringUtils.hasText(tripChatId) || Long.parseLong(tripChatId) != chatId) {
+            throw new IllegalArgumentException("чат не является каналом поездок");
+        }
+        return messageExecutor.editMessage(String.valueOf(chatId), messageId, text);
     }
 }

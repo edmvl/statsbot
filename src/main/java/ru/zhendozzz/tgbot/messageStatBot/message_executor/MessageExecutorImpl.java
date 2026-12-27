@@ -41,6 +41,7 @@ import org.springframework.stereotype.Service;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.methods.updatingmessages.DeleteMessage;
 import org.telegram.telegrambots.meta.api.methods.updatingmessages.EditMessageReplyMarkup;
+import org.telegram.telegrambots.meta.api.methods.updatingmessages.EditMessageText;
 import org.telegram.telegrambots.meta.api.objects.Message;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiRequestException;
@@ -308,6 +309,39 @@ public class MessageExecutorImpl implements MessageExecutor {
         } catch (TelegramApiException e) {
             log.warn("Не удалось обновить кнопку сообщения {} в чате {}: {}",
                     messageId, chatId, e.getMessage());
+        }
+    }
+
+    @Override
+    public EditMessageResult editMessage(String chatId, Integer messageId, String text) {
+        if (Objects.isNull(chatId) || Objects.isNull(messageId) || Objects.isNull(text)) {
+            return EditMessageResult.FAILED;
+        }
+        EditMessageText edit = new EditMessageText();
+        edit.setChatId(chatId);
+        edit.setMessageId(messageId);
+        edit.setText(text);
+        try {
+            tgBot.execute(edit);
+            return EditMessageResult.EDITED;
+        } catch (TelegramApiRequestException e) {
+            String message = Objects.toString(e.getMessage(), "").toLowerCase(Locale.ROOT);
+            if (message.contains("message is not modified")) {
+                return EditMessageResult.EDITED;
+            }
+            if (message.contains("message to edit not found")
+                    || message.contains("message not found")
+                    || message.contains("message_id_invalid")
+                    || message.contains("message can't be edited")) {
+                return EditMessageResult.NOT_FOUND;
+            }
+            log.warn("Не удалось обновить сообщение {} в чате {}: {}",
+                    messageId, chatId, e.getMessage());
+            return EditMessageResult.FAILED;
+        } catch (TelegramApiException e) {
+            log.warn("Не удалось обновить сообщение {} в чате {}: {}",
+                    messageId, chatId, e.getMessage());
+            return EditMessageResult.FAILED;
         }
     }
 

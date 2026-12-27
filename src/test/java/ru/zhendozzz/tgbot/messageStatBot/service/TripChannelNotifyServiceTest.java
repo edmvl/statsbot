@@ -2,6 +2,7 @@ package ru.zhendozzz.tgbot.messageStatBot.service;
 
 import org.junit.jupiter.api.Test;
 import ru.zhendozzz.tgbot.messageStatBot.dto.TgMessage;
+import ru.zhendozzz.tgbot.messageStatBot.message_executor.EditMessageResult;
 import ru.zhendozzz.tgbot.messageStatBot.message_executor.MessageExecutor;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -51,5 +52,25 @@ class TripChannelNotifyServiceTest {
 
         assertThatThrownBy(() -> service.send("Текст"))
                 .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void editsMessageInTripChannel() {
+        when(settingsService.findTripChannelId()).thenReturn("-100123");
+        when(messageExecutor.editMessage("-100123", 42, "Новый текст"))
+                .thenReturn(EditMessageResult.EDITED);
+
+        EditMessageResult result = service.edit(-100123L, 42, "Новый текст");
+
+        assertThat(result).isEqualTo(EditMessageResult.EDITED);
+        verify(messageExecutor).editMessage("-100123", 42, "Новый текст");
+    }
+
+    @Test
+    void rejectsEditingMessageFromAnotherChat() {
+        when(settingsService.findTripChannelId()).thenReturn("-100123");
+
+        assertThatThrownBy(() -> service.edit(-100999L, 42, "Новый текст"))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }
