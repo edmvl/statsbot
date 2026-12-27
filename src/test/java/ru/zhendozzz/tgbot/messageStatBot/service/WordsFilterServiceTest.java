@@ -16,6 +16,7 @@ import ru.zhendozzz.tgbot.messageStatBot.repo.WordsFilterRepo;
 import ru.zhendozzz.tgbot.messageStatBot.util.AccessConstants;
 import ru.zhendozzz.tgbot.messageStatBot.util.enums.ChatSettingConstants;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -80,6 +81,36 @@ class WordsFilterServiceTest {
     @Test
     void deletesLinksFromRegularUser() {
         service.deleteByFilter(message(777L), linkUpdate());
+
+        verify(messageExecutor).deleteMessage(-100L, 5);
+    }
+
+    @Test
+    void keepsFindTripCardLinksInTripChannel() {
+        List<String> links = List.of(
+                "https://poputka21.ru/trips/42",
+                "http://poputka21.ru/trips/42/",
+                "https://www.poputka21.ru/trips/42?utm_source=telegram",
+                "https://poputka.zhendozzz.ru/trips/42");
+
+        links.forEach(link -> service.deleteByFilter(message(777L), linkUpdate(link)));
+
+        verify(messageExecutor, never()).deleteMessage(any(), any());
+        verify(logService, never()).markDeleted(any(), any());
+    }
+
+    @Test
+    void deletesMessageWithFindTripLinkAndForeignLink() {
+        service.deleteByFilter(message(777L),
+                linkUpdate("https://poputka21.ru/trips/42", "https://example.com"));
+
+        verify(messageExecutor).deleteMessage(-100L, 5);
+    }
+
+    @Test
+    void deletesLookalikeFindTripLink() {
+        service.deleteByFilter(message(777L),
+                linkUpdate("https://poputka21.ru.evil.example/trips/42"));
 
         verify(messageExecutor).deleteMessage(-100L, 5);
     }
@@ -351,12 +382,20 @@ class WordsFilterServiceTest {
     }
 
     private Update linkUpdate() {
-        MessageEntity urlEntity = new MessageEntity();
-        urlEntity.setType("url");
-        urlEntity.setUrl("https://example.com");
+        return linkUpdate("https://example.com");
+    }
+
+    private Update linkUpdate(String... urls) {
+        List<MessageEntity> entities = new ArrayList<>();
+        for (String url : urls) {
+            MessageEntity urlEntity = new MessageEntity();
+            urlEntity.setType("url");
+            urlEntity.setUrl(url);
+            entities.add(urlEntity);
+        }
 
         Message message = new Message();
-        message.setEntities(List.of(urlEntity));
+        message.setEntities(entities);
 
         Update update = new Update();
         update.setMessage(message);

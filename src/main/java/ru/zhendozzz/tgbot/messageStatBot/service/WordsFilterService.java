@@ -46,6 +46,15 @@ public class WordsFilterService implements NeedProcessMessage {
      */
     private static final Pattern MENTION_PATTERN = Pattern.compile("(?<![A-Za-z0-9_])@[A-Za-z0-9_]+");
 
+    /**
+     * Ссылка на карточку поездки findTrip. Такие ссылки приходят из приложения,
+     * поэтому в канале поездок их удалять нельзя, в отличие от прочих ссылок.
+     */
+    private static final Pattern ALLOWED_TRIP_LINK = Pattern.compile(
+            "^(?:https?://)?(?:www\\.)?"
+                    + "(?:poputka21\\.ru|poputka\\.zhendozzz\\.ru)/trips/\\d+(?:[/?#].*)?$",
+            Pattern.CASE_INSENSITIVE);
+
     private static final String MENTION_ENTITY = "mention";
     private static final String TEXT_MENTION_ENTITY = "text_mention";
 
@@ -105,7 +114,7 @@ public class WordsFilterService implements NeedProcessMessage {
         }
         if (Objects.nonNull(message)
                 && settingsService.isEnabled(messageDTO.getChatId().toString(), ChatSettingConstants.TRIP_CHANNEL)
-                && hasLink(message)) {
+                && hasDisallowedLink(message)) {
             if (!deleted) {
                 deleteAndMark(messageDTO);
                 deleted = true;
@@ -132,14 +141,32 @@ public class WordsFilterService implements NeedProcessMessage {
         return Objects.nonNull(update.getMessage()) ? update.getMessage() : update.getEditedMessage();
     }
 
-    /** Ссылка в тексте/подписи: {@code url} или скрытая {@code text_link} — у обеих есть url. */
-    private boolean hasLink(Message message) {
-        return hasUrlEntity(message.getEntities()) || hasUrlEntity(message.getCaptionEntities());
+    /**
+     * Ссылка в тексте/подписи, которую нужно удалить: {@code url} или скрытая
+     * {@code text_link}. Ссылки на карточки поездок findTrip — исключение.
+     */
+    private boolean hasDisallowedLink(Message message) {
+        return hasDisallowedUrlEntity(message.getEntities())
+                || hasDisallowedUrlEntity(message.getCaptionEntities());
     }
 
-    private boolean hasUrlEntity(List<MessageEntity> entities) {
-        return Objects.nonNull(entities)
-                && entities.stream().anyMatch(entity -> Objects.nonNull(entity) && Objects.nonNull(entity.getUrl()));
+    private boolean hasDisallowedUrlEntity(List<MessageEntity> entities) {
+        if (Objects.isNull(entities)) {
+            return false;
+        }
+        for (MessageEntity entity : entities) {
+            if (Objects.isNull(entity) || Objects.isNull(entity.getUrl())) {
+                continue;
+            }
+            if (!isAllowedTripLink(entity.getUrl())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean isAllowedTripLink(String url) {
+        return Objects.nonNull(url) && ALLOWED_TRIP_LINK.matcher(url.trim()).matches();
     }
 
     /**
