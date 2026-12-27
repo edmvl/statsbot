@@ -40,25 +40,9 @@ public class Ads {
     @Column(name = "date_end")
     private LocalDateTime dateEnd;
 
-    /** Статус поста: {@link AdStatus}. Обычная реклама создаётся сразу активной. */
+    /** Статус поста: {@link AdStatus}. Объявления создаёт только супер-админ. */
     @Column(name = "status")
     private String status = AdStatus.ACTIVE;
-
-    /** Telegram id пользователя, предложившего рекламу (для обычной рекламы — {@code null}). */
-    @Column(name = "user_id")
-    private String userId;
-
-    /** На сколько дней заказан показ (для предложений пользователей). */
-    @Column(name = "days")
-    private Integer days;
-
-    /** Сколько звёзд оплачено. */
-    @Column(name = "stars_paid")
-    private Integer starsPaid;
-
-    /** Идентификатор платежа Telegram. */
-    @Column(name = "payment_charge_id")
-    private String paymentChargeId;
 
     @Column(name = "created_at")
     private LocalDateTime createdAt = LocalDateTime.now();

@@ -5,24 +5,17 @@ import org.springframework.stereotype.Service;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.objects.CallbackQuery;
 import org.telegram.telegrambots.meta.api.objects.MaybeInaccessibleMessage;
-import org.telegram.telegrambots.meta.api.objects.Message;
 import org.telegram.telegrambots.meta.api.objects.Update;
-import org.telegram.telegrambots.meta.api.objects.payments.PreCheckoutQuery;
-import org.telegram.telegrambots.meta.api.objects.payments.SuccessfulPayment;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKeyboardButton;
 import ru.zhendozzz.tgbot.messageStatBot.dto.MessageDTO;
-import ru.zhendozzz.tgbot.messageStatBot.entity.DeleteMyMessagesOrder;
 import ru.zhendozzz.tgbot.messageStatBot.message_executor.MessageExecutor;
-import ru.zhendozzz.tgbot.messageStatBot.repo.DeleteMyMessagesOrderRepo;
 import ru.zhendozzz.tgbot.messageStatBot.repo.LogRepo;
 import ru.zhendozzz.tgbot.messageStatBot.util.enums.BotCommands;
 
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
@@ -30,20 +23,11 @@ import java.util.concurrent.Executors;
 
 /**
  * {@code .удалитьмои} — удаление всех известных боту сообщений пользователя в чате.
- *
- * <p>Удаление идёт в фоне, чтобы не блокировать long polling; Telegram ограничивает
- * частоту запросов, поэтому между удалениями есть небольшая пауза. Старые сообщения
- * или отсутствие права {@code can_delete_messages} дают ошибку — они попадают в итог.</p>
- *
- * <p>Обычному пользователю операция стоит 10 звёзд; супер-админ и админы чата
- * удаляют бесплатно.</p>
+ * Операция бесплатна для всех.
  */
 @Slf4j
 @Service
-public class DeleteMyMessagesService implements CommandExecutable, NeedProcessMessage {
-
-    public static final String PAYLOAD_PREFIX = "dm:";
-    public static final int PRICE = 10;
+public class DeleteMyMessagesService implements CommandExecutable {
 
     private static final String CALLBACK_PREFIX = "delete_my:";
     private static final String CALLBACK_YES = CALLBACK_PREFIX + "yes";
@@ -51,8 +35,6 @@ public class DeleteMyMessagesService implements CommandExecutable, NeedProcessMe
     private static final long DELETE_DELAY_MS = 60L;
 
     private final LogRepo logRepo;
-    private final DeleteMyMessagesOrderRepo orderRepo;
-    private final ChatAdminService chatAdminService;
     private final MessageExecutor messageExecutor;
     private final Set<String> running = ConcurrentHashMap.newKeySet();
 
@@ -62,13 +44,8 @@ public class DeleteMyMessagesService implements CommandExecutable, NeedProcessMe
         return thread;
     });
 
-    public DeleteMyMessagesService(LogRepo logRepo,
-                                   DeleteMyMessagesOrderRepo orderRepo,
-                                   ChatAdminService chatAdminService,
-                                   MessageExecutor messageExecutor) {
+    public DeleteMyMessagesService(LogRepo logRepo, MessageExecutor messageExecutor) {
         this.logRepo = logRepo;
-        this.orderRepo = orderRepo;
-        this.chatAdminService = chatAdminService;
         this.messageExecutor = messageExecutor;
     }
 
@@ -94,8 +71,7 @@ public class DeleteMyMessagesService implements CommandExecutable, NeedProcessMe
         SendMessage confirmation = new SendMessage();
         confirmation.setChatId(messageDTO.getChatId());
         confirmation.setText("Удалить все ваши сообщения в этом чате?\n"
-                + "Бот удалит всё, что сохранил в истории. Это необратимо.\n"
-                + "Стоимость — " + PRICE + " ⭐, админам чата бесплатно.");
+                + "Бот удалит всё, что сохранил в истории. Это необратимо.");
         confirmation.setReplyMarkup(confirmationKeyboard());
         messageExecutor.sendMessage(confirmation);
     }
@@ -139,120 +115,14 @@ public class DeleteMyMessagesService implements CommandExecutable, NeedProcessMe
         }
 
         deleteConfirmation(message);
-        if (chatAdminService.isAdmin(chatId, userId)) {
-            messageExecutor.answerCallbackQuery(query.getId(), "Удаляю ваши сообщения…", false);
-            startCleanup(chatId, userId);
-        } else {
-            startPaidCleanup(chatId, userId, query.getId());
-        }
+        messageExecutor.answerCallbackQuery(query.getId(), "Удаляю ваши сообщения…", false);
+        startCleanup(chatId, userId);
         return true;
     }
 
     private void deleteConfirmation(MaybeInaccessibleMessage message) {
         if (Objects.nonNull(message.getMessageId())) {
             messageExecutor.deleteMessage(message.getChatId(), message.getMessageId());
-        }
-    }
-
-    private void startPaidCleanup(Long chatId, Long userId, String callbackId) {
-        String chatKey = String.valueOf(chatId);
-        String userKey = String.valueOf(userId);
-        Optional<DeleteMyMessagesOrder> pending = orderRepo
-                .findFirstByChatIdAndUserIdAndStatusOrderByIdDesc(
-                        chatKey, userKey, DeleteMyMessagesOrder.STATUS_PENDING);
-        if (pending.isPresent()) {
-            messageExecutor.answerCallbackQuery(callbackId, "Счёт уже ожидает оплаты", true);
-            messageExecutor.sendMessage(chatId, "Счёт на удаление уже создан. Завершите оплату.");
-            return;
-        }
-
-        DeleteMyMessagesOrder order = new DeleteMyMessagesOrder();
-        order.setChatId(chatKey);
-        order.setUserId(userKey);
-        order.setAmount(PRICE);
-        order.setStatus(DeleteMyMessagesOrder.STATUS_PENDING);
-        order.setCreatedAt(LocalDateTime.now());
-        orderRepo.save(order);
-
-        String link = messageExecutor.createInvoiceLink(
-                "Удаление сообщений",
-                "Удаление ваших сообщений в этом чате",
-                PAYLOAD_PREFIX + order.getId(),
-                PRICE);
-        if (Objects.isNull(link)) {
-            orderRepo.delete(order);
-            messageExecutor.answerCallbackQuery(callbackId, "Не удалось создать счёт", true);
-            return;
-        }
-        messageExecutor.answerCallbackQuery(callbackId, "Оплатите 10 ⭐", true);
-        messageExecutor.sendMessage(chatId,
-                "Удаление всех ваших сообщений в этом чате — " + PRICE + " ⭐.\n"
-                        + "После оплаты бот сразу начнёт удаление.\n\n"
-                        + "Оплатить: " + link);
-    }
-
-    public boolean isDeletePayload(String payload) {
-        return Objects.nonNull(payload) && payload.startsWith(PAYLOAD_PREFIX);
-    }
-
-    public void confirmPreCheckout(PreCheckoutQuery query) {
-        if (Objects.isNull(query)) {
-            return;
-        }
-        Optional<DeleteMyMessagesOrder> order = orderFromPayload(query.getInvoicePayload());
-        boolean ok = order.isPresent()
-                && DeleteMyMessagesOrder.STATUS_PENDING.equals(order.get().getStatus())
-                && Integer.valueOf(PRICE).equals(query.getTotalAmount())
-                && "XTR".equals(query.getCurrency());
-        messageExecutor.answerPreCheckoutQuery(query.getId(), ok,
-                ok ? null : "Счёт не актуален");
-    }
-
-    @Override
-    public void processMessage(MessageDTO messageDTO, Update update) {
-        Message message = Objects.nonNull(update) ? update.getMessage() : null;
-        if (Objects.isNull(message) || !message.hasSuccessfulPayment()) {
-            return;
-        }
-        SuccessfulPayment payment = message.getSuccessfulPayment();
-        if (Objects.isNull(payment) || !isDeletePayload(payment.getInvoicePayload())) {
-            return;
-        }
-        Optional<DeleteMyMessagesOrder> found = orderFromPayload(payment.getInvoicePayload());
-        if (found.isEmpty()) {
-            log.warn("Удаление сообщений: оплата по неизвестному счёту {}", payment.getInvoicePayload());
-            return;
-        }
-        DeleteMyMessagesOrder order = found.get();
-        if (DeleteMyMessagesOrder.STATUS_PAID.equals(order.getStatus())) {
-            return;
-        }
-        if (!Integer.valueOf(PRICE).equals(payment.getTotalAmount())) {
-            log.warn("Удаление сообщений: неверная сумма {} по счёту {}",
-                    payment.getTotalAmount(), order.getId());
-            return;
-        }
-        order.setStatus(DeleteMyMessagesOrder.STATUS_PAID);
-        order.setChargeId(payment.getTelegramPaymentChargeId());
-        order.setPaidAt(LocalDateTime.now());
-        orderRepo.save(order);
-
-        messageExecutor.sendMessage(order.getChatId(), "✅ Оплата получена. Удаляю ваши сообщения…");
-        try {
-            startCleanup(Long.valueOf(order.getChatId()), Long.valueOf(order.getUserId()));
-        } catch (NumberFormatException e) {
-            log.error("Удаление сообщений: некорректный chat/user в заказе {}", order.getId());
-        }
-    }
-
-    private Optional<DeleteMyMessagesOrder> orderFromPayload(String payload) {
-        if (!isDeletePayload(payload)) {
-            return Optional.empty();
-        }
-        try {
-            return orderRepo.findById(Long.valueOf(payload.substring(PAYLOAD_PREFIX.length())));
-        } catch (NumberFormatException e) {
-            return Optional.empty();
         }
     }
 

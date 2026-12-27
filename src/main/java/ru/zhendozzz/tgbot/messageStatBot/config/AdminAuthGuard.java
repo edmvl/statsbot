@@ -195,7 +195,7 @@ public class AdminAuthGuard {
     }
 
     private static final String[] CHAT_PATH_PREFIXES = {
-            "/app/chat-settings/", "/app/chat-admins/", "/app/chat/"
+            "/app/chat-settings/", "/app/chat-admins/", "/app/chat/", "/app/challenges/"
     };
 
     public static void writeBootstrap(HttpServletResponse response) throws IOException {

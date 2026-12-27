@@ -13,6 +13,8 @@ public interface ChallengeRepo extends JpaRepository<Challenge, Long> {
     Challenge findByChatIdAndDateTimeEndAfterAndFinished(String chatId, LocalDateTime dateTime, Boolean finished);
     Challenge findByChatIdAndDateTimeEndLessThanAndFinished(String chatId, LocalDateTime dateTime, Boolean finished);
 
+    Challenge findFirstByChatIdOrderByIdDesc(String chatId);
+
     /** Чаты, где есть незавершённые челленджи — вместо {@code findAll()} каждую минуту. */
     @Query("select distinct c.chatId from Challenge c where c.finished = false")
     List<String> findDistinctChatIdsByFinishedFalse();

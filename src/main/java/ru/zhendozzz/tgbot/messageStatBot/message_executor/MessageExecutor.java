@@ -31,20 +31,6 @@ public interface MessageExecutor {
     String sendMediaFiles(String chatId, String caption, List<File> files,
                           org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup replyMarkup);
 
-    /**
-     * Создаёт ссылку на счёт для оплаты звёздами Telegram (валюта XTR).
-     *
-     * @param title       заголовок счёта и подпись цены
-     * @param description описание счёта
-     * @param payload     полезная нагрузка, которая вернётся в {@code successful_payment}
-     * @param amount      сумма в звёздах
-     * @return ссылка на счёт или {@code null} при ошибке
-     */
-    String createInvoiceLink(String title, String description, String payload, int amount);
-
-    /** Подтверждает предоплату (нужно успеть в течение 10 секунд). */
-    void answerPreCheckoutQuery(String queryId, boolean ok, String errorMessage);
-
     /** Всплывающий ответ на нажатие inline-кнопки. */
     void answerCallbackQuery(String callbackQueryId, String text, boolean showAlert);
 

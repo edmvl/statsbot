@@ -7,10 +7,6 @@ public interface Processor {
     void executeMessage(Update message);
 
     default void process(Update update) {
-        if (update.hasPreCheckoutQuery()) {
-            executePreCheckoutQuery(update);
-        }
-
         // edited_message — тоже сообщение: его нужно сохранить как правку.
         if (update.hasMessage() || update.hasEditedMessage()) {
             executeMessage(update);
@@ -27,12 +23,6 @@ public interface Processor {
 
     /** Нажатие inline-кнопки. По умолчанию ничего не делаем. */
     default void executeCallbackQuery(Update update) {
-    }
-
-    /**
-     * Ответ на {@code pre_checkout_query} (подтверждение оплаты). По умолчанию ничего не делаем.
-     */
-    default void executePreCheckoutQuery(Update update) {
     }
 
     void executeInlineMessage(Update message);

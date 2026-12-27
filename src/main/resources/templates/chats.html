@@ -340,6 +340,10 @@
                     onclick="openChallenge(this)">
                 <span aria-hidden="true">🎁</span><span>Розыгрыш</span>
             </button>
+            <a class="action" title="Кто записался на розыгрыш"
+               th:href="@{/app/challenges/{chatId}(chatId=${chat.getChatId()})}">
+                <span aria-hidden="true">👥</span><span>Участники</span>
+            </a>
         </div>
     </article>
 </div>

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Розыгрыш</title>
+    <script th:src="@{/js/telegram-web-app.js}" defer></script>
+    <script th:src="@{/js/app-back.js(v=13)}" data-back="/app/chats" defer></script>
+    <link rel="stylesheet" th:href="@{/css/theme.css}">
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 20px 16px 48px;
+            background: var(--page-bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.5;
+        }
+        .container { max-width: 620px; margin: 0 auto; }
+        .header { margin-bottom: 18px; }
+        .header h1 { font-size: 24px; margin: 0 0 4px; }
+        .header p { margin: 0; color: var(--muted); font-size: 14px; }
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--line-soft);
+            border-radius: var(--radius-lg);
+            padding: 14px 16px;
+            margin-bottom: 12px;
+        }
+        .title { font-size: 18px; font-weight: 700; margin: 0 0 6px; }
+        .meta { color: var(--muted); font-size: 13px; }
+        .status { display: inline-block; padding: 3px 9px; border-radius: var(--radius-pill);
+            background: var(--soft); font-size: 12px; font-weight: 600; }
+        .count { font-size: 15px; margin: 12px 0 8px; }
+        .user {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 9px 0;
+            border-top: 1px solid var(--line-soft);
+            text-decoration: none;
+            color: var(--text);
+        }
+        .user:first-of-type { border-top: 0; }
+        .user-id { color: var(--muted); font-size: 12px; }
+        .empty { color: var(--muted); padding: 14px 0; }
+    </style>
+</head>
+<body>
+<main class="container">
+    <header class="header">
+        <h1>🎁 Розыгрыш</h1>
+        <p>Участники, зарегистрированные в розыгрыше этого чата.</p>
+    </header>
+
+    <div class="card" th:if="${challenge == null}">
+        <p class="empty">Розыгрышей в этом чате пока нет.</p>
+    </div>
+
+    <div class="card" th:if="${challenge != null}">
+        <h2 class="title" th:text="${challenge.description != null and !#strings.isEmpty(challenge.description)
+                ? challenge.description : 'Розыгрыш'}">Розыгрыш</h2>
+        <p class="meta">
+            <span class="status" th:text="${challenge.finished != null and challenge.finished ? 'Завершён' : 'Идёт'}">Идёт</span>
+            <span th:if="${challenge.dateTimeEnd != null}">
+                · до <span th:text="${#temporals.format(challenge.dateTimeEnd, 'dd.MM.yyyy HH:mm')}">01.01.2026 20:00</span>
+            </span>
+        </p>
+        <p class="count">
+            Зарегистрировано: <strong th:text="${#lists.size(registrations)}">0</strong>
+        </p>
+
+        <div class="empty" th:if="${#lists.isEmpty(registrations)}">Пока никто не записался.</div>
+        <a class="user" th:each="registration : ${registrations}"
+           th:href="@{/app/reviews/{id}(id=${registration.userId})}">
+            <span>👤</span>
+            <span>
+                <span th:text="${registration.userName != null and !#strings.isEmpty(registration.userName)
+                        ? registration.userName : 'Пользователь'}">Иван</span>
+                <span class="user-id" th:text="'ID ' + ${registration.userId}">ID 1</span>
+            </span>
+        </a>
+    </div>
+</main>
+</body>
+</html>

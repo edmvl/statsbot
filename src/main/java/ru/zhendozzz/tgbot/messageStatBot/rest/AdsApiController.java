@@ -47,41 +47,6 @@ public class AdsApiController {
         }
     }
 
-    /** Одобрение предложения пользователя: после оплаты звёздами оно станет обычной рекламой. */
-    @PostMapping("/proposals/{id}/approve")
-    public ResponseEntity<?> approveProposal(@PathVariable Long id) {
-        try {
-            return ResponseEntity.ok(adsService.approveProposal(id));
-        } catch (IllegalStateException e) {
-            return badRequest(e.getMessage());
-        } catch (RuntimeException e) {
-            return notFound();
-        }
-    }
-
-    @PostMapping("/proposals/{id}/reject")
-    public ResponseEntity<?> rejectProposal(@PathVariable Long id) {
-        try {
-            return ResponseEntity.ok(adsService.rejectProposal(id));
-        } catch (IllegalStateException e) {
-            return badRequest(e.getMessage());
-        } catch (RuntimeException e) {
-            return notFound();
-        }
-    }
-
-    /** Публикация предложения без оплаты звёздами (решение супер-админа). */
-    @PostMapping("/proposals/{id}/publish-free")
-    public ResponseEntity<?> publishProposalWithoutPayment(@PathVariable Long id) {
-        try {
-            return ResponseEntity.ok(adsService.publishProposalWithoutPayment(id));
-        } catch (IllegalStateException e) {
-            return badRequest(e.getMessage());
-        } catch (RuntimeException e) {
-            return notFound();
-        }
-    }
-
     @PostMapping
     public ResponseEntity<?> createAd(@RequestBody Ads ad) {
         try {

@@ -153,6 +153,18 @@ public class ChallengeService {
         return Objects.toString(user.getUserName(), "").trim();
     }
 
+    public Challenge findLatest(String chatId) {
+        return Objects.isNull(chatId) ? null : challengeRepo.findFirstByChatIdOrderByIdDesc(chatId);
+    }
+
+    public List<ChallengeReg> findRegistrations(Long challengeId) {
+        if (Objects.isNull(challengeId)) {
+            return List.of();
+        }
+        List<ChallengeReg> regs = challengeRegRepo.findByChallengeId(challengeId);
+        return Objects.isNull(regs) ? List.of() : regs;
+    }
+
     public void finish(String chatId) {
         Challenge nearest = challengeRepo.findByChatIdAndDateTimeEndLessThanAndFinished(chatId, LocalDateTime.now(), false);
         if (Objects.isNull(nearest)) {

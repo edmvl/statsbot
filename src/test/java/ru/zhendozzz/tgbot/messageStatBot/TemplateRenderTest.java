@@ -22,6 +22,8 @@ import ru.zhendozzz.tgbot.messageStatBot.entity.BannedUser;
 import ru.zhendozzz.tgbot.messageStatBot.entity.BlacklistEntry;
 import ru.zhendozzz.tgbot.messageStatBot.entity.BlockedUser;
 import ru.zhendozzz.tgbot.messageStatBot.entity.ChatAction;
+import ru.zhendozzz.tgbot.messageStatBot.entity.Challenge;
+import ru.zhendozzz.tgbot.messageStatBot.entity.ChallengeReg;
 import ru.zhendozzz.tgbot.messageStatBot.entity.FeedBack;
 import ru.zhendozzz.tgbot.messageStatBot.entity.LogEdit;
 import ru.zhendozzz.tgbot.messageStatBot.entity.Quest;
@@ -104,9 +106,6 @@ class TemplateRenderTest {
         context.setVariable("botUsername", "test_bot");
         context.setVariable("q", "");
         context.setVariable("limitReached", false);
-        context.setVariable("starsPerDay", 100);
-        context.setVariable("maxDays", 30);
-        context.setVariable("maxFiles", 3);
         context.setVariable("count", 30);
         context.setVariable("currentPage", 0);
         context.setVariable("nextPage", 1);
@@ -127,7 +126,6 @@ class TemplateRenderTest {
         engine.process("subscriptions", context);
         engine.process("my-subscriptions", context);
         engine.process("ads", context);
-        engine.process("ad-proposal", context);
         engine.process("chat-admins", context);
         engine.process("dms", context);
         engine.process("dm", context);
@@ -267,6 +265,32 @@ class TemplateRenderTest {
                 .contains("9123456789")
                 .contains("Жалоба #5")
                 .contains("/app/feedback-chat/5");
+    }
+
+    @Test
+    void rendersChallengeRegistrationsPage() {
+        TemplateEngine engine = engine();
+        WebContext context = webContext();
+        baseVars(context);
+
+        Challenge challenge = new Challenge();
+        challenge.setId(5L);
+        challenge.setChatId("-100");
+        challenge.setDescription("Розыгрыш билетов");
+        challenge.setFinished(false);
+        challenge.setDateTimeEnd(LocalDateTime.now().plusDays(1));
+        ChallengeReg reg = new ChallengeReg();
+        reg.setUserId("777");
+        reg.setUserName("Иван Петров");
+        context.setVariable("challenge", challenge);
+        context.setVariable("registrations", List.of(reg));
+
+        String html = engine.process("challenge", context);
+
+        assertThat(html)
+                .contains("Розыгрыш билетов")
+                .contains("Иван Петров")
+                .contains("/app/reviews/777");
     }
 
     @Test

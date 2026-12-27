@@ -10,7 +10,7 @@ import javax.persistence.Id;
 import javax.persistence.Table;
 import java.time.LocalDateTime;
 
-/** Активная кастомная команда чата, оплаченная звёздами. */
+/** Активная кастомная команда чата. */
 @Entity
 @Data
 @Table(name = "custom_command")

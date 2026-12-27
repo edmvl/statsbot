@@ -10,8 +10,6 @@ import ru.zhendozzz.tgbot.messageStatBot.entity.AdsFile;
 import ru.zhendozzz.tgbot.messageStatBot.message_executor.MessageExecutor;
 import ru.zhendozzz.tgbot.messageStatBot.repo.AdsFileRepository;
 import ru.zhendozzz.tgbot.messageStatBot.repo.AdsRepository;
-import ru.zhendozzz.tgbot.messageStatBot.util.AccessConstants;
-import ru.zhendozzz.tgbot.messageStatBot.util.KeyboardUtils;
 import ru.zhendozzz.tgbot.messageStatBot.util.enums.AdStatus;
 import ru.zhendozzz.tgbot.messageStatBot.util.enums.ChatSettingConstants;
 
@@ -24,7 +22,6 @@ import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -41,16 +38,9 @@ public class AdsService {
     private static final int MAX_FILE_NAME = 200;
 
     private static final String ADS_DIR = "ads";
-    private static final String APP_BASE_URL = "https://api.zhendozzz.ru";
-    private static final String PAYLOAD_PREFIX = "ad:";
 
-    /** Статусы, которые видны супер-админу на странице рекламы. */
-    private static final List<String> MODERATION_STATUSES =
-            List.of(AdStatus.ACTIVE, AdStatus.PENDING, AdStatus.APPROVED);
-
-    /** Статусы предложений, которые видит пользователь на своей странице. */
-    private static final List<String> USER_PROPOSAL_STATUSES =
-            List.of(AdStatus.PENDING, AdStatus.APPROVED, AdStatus.ACTIVE, AdStatus.REJECTED);
+    /** На странице супер-админа показываем только созданные им объявления. */
+    private static final List<String> MODERATION_STATUSES = List.of(AdStatus.ACTIVE);
 
     @Value("${file.upload-dir}")
     private String uploadDir;
@@ -108,7 +98,7 @@ public class AdsService {
         }
     }
 
-    /** В чате должна быть включена настройка «Показывать рекламу». */
+    /** В чате должна быть включена настройка «Показывать объявления». */
     public boolean adsEnabled(String chatId) {
         return settingsService.isEnabled(chatId, ChatSettingConstants.ENABLE_ADS);
     }
@@ -190,7 +180,7 @@ public class AdsService {
 
     // --- CRUD ---------------------------------------------------------------
 
-    /** Посты для страницы супер-админа: обычная реклама и предложения пользователей. */
+    /** Объявления для страницы супер-админа. */
     public List<Ads> getAllAds() {
         List<Ads> all = adsRepository.findByStatusInOrderByIdDesc(MODERATION_STATUSES);
         all.forEach(this::fillFiles);
@@ -205,9 +195,7 @@ public class AdsService {
     }
 
     public Ads saveAd(Ads ad) {
-        if (Objects.isNull(ad.getStatus())) {
-            ad.setStatus(AdStatus.ACTIVE);
-        }
+        ad.setStatus(AdStatus.ACTIVE);
         Ads saved = adsRepository.save(ad);
         fillFiles(saved);
         return saved;
@@ -252,209 +240,6 @@ public class AdsService {
         adsFileRepository.findByAdsIdOrderByIdAsc(id).forEach(adsFileRepository::delete);
         deleteFilesFromDisk(id);
         adsRepository.deleteById(id);
-    }
-
-    // --- предложения пользователей ------------------------------------------
-
-    /**
-     * Создаёт предложение рекламы от пользователя. Оно попадёт в чат только
-     * после одобрения супер-админом и оплаты звёздами.
-     */
-    public Ads createProposal(String userId, String chatId, String message, Integer days, List<MultipartFile> files) {
-        if (isBlank(userId)) {
-            throw new IllegalArgumentException("Не удалось определить пользователя");
-        }
-        if (isBlank(chatId)) {
-            throw new IllegalArgumentException("Выберите чат");
-        }
-        if (!adsEnabled(chatId.trim())) {
-            throw new IllegalArgumentException("В этом чате реклама не показывается");
-        }
-        if (isBlank(message)) {
-            throw new IllegalArgumentException("Введите текст сообщения");
-        }
-        int requestedDays = Objects.isNull(days) ? 1 : days;
-        if (requestedDays < 1 || requestedDays > AdStatus.MAX_DAYS) {
-            throw new IllegalArgumentException("Количество дней: от 1 до " + AdStatus.MAX_DAYS);
-        }
-        long active = adsRepository.countByUserIdAndStatusIn(userId.trim(),
-                List.of(AdStatus.PENDING, AdStatus.APPROVED));
-        if (active >= AdStatus.MAX_PENDING_PER_USER) {
-            throw new IllegalArgumentException("У вас уже есть предложения на модерации или на оплате");
-        }
-        long fileCount = Objects.isNull(files) ? 0 : files.stream()
-                .filter(file -> Objects.nonNull(file) && !file.isEmpty())
-                .count();
-        if (fileCount > MAX_FILES) {
-            throw new IllegalArgumentException("К посту можно прикрепить не больше " + MAX_FILES + " файлов");
-        }
-
-        Ads ad = new Ads();
-        ad.setChatId(chatId.trim());
-        ad.setMessage(message.trim());
-        ad.setUserId(userId.trim());
-        ad.setDays(requestedDays);
-        ad.setStatus(AdStatus.PENDING);
-        ad.setCreatedAt(LocalDateTime.now());
-        Ads saved = adsRepository.save(ad);
-        uploadFiles(saved.getId(), files);
-        fillFiles(saved);
-        notifySuperAdmin(saved);
-        return saved;
-    }
-
-    /** Предложения конкретного пользователя для его страницы. */
-    public List<Ads> getUserProposals(String userId) {
-        List<Ads> ads = adsRepository.findByUserIdAndStatusInOrderByIdDesc(userId, USER_PROPOSAL_STATUSES);
-        ads.forEach(this::fillFiles);
-        return ads;
-    }
-
-    public Ads getUserProposal(Long id, String userId) {
-        Ads ad = getAdById(id);
-        if (!Objects.equals(ad.getUserId(), userId)) {
-            throw new RuntimeException("Proposal not found");
-        }
-        return ad;
-    }
-
-    public Ads approveProposal(Long id) {
-        Ads ad = getAdById(id);
-        if (!AdStatus.PENDING.equals(ad.getStatus())) {
-            throw new IllegalStateException("Предложение уже обработано");
-        }
-        ad.setStatus(AdStatus.APPROVED);
-        Ads saved = adsRepository.save(ad);
-        fillFiles(saved);
-        notifyProposer(saved, "Ваше предложение рекламы одобрено. Осталось оплатить "
-                + priceOf(saved) + " ⭐.");
-        return saved;
-    }
-
-    /**
-     * Публикует предложение без оплаты: супер-админ может взять заявку в публикацию
-     * сразу, не дожидаясь оплаты звёздами и без неё.
-     */
-    public Ads publishProposalWithoutPayment(Long id) {
-        Ads ad = getAdById(id);
-        if (!AdStatus.PENDING.equals(ad.getStatus()) && !AdStatus.APPROVED.equals(ad.getStatus())) {
-            throw new IllegalStateException("Предложение уже опубликовано или отклонено");
-        }
-        if (!adsEnabled(ad.getChatId())) {
-            throw new IllegalStateException("В чате отключён показ рекламы");
-        }
-        int days = Objects.isNull(ad.getDays()) ? 1 : ad.getDays();
-        LocalDateTime now = LocalDateTime.now();
-        ad.setStatus(AdStatus.ACTIVE);
-        ad.setStarsPaid(0);
-        ad.setPaymentChargeId(null);
-        ad.setDateStart(now);
-        ad.setDateEnd(now.plusDays(days));
-        Ads saved = adsRepository.save(ad);
-
-        deleteLastMessages(saved);
-        publish(saved);
-        fillFiles(saved);
-        notifyProposer(saved, "Ваше предложение рекламы опубликовано без оплаты на "
-                + days + " дн.");
-        return saved;
-    }
-
-    public Ads rejectProposal(Long id) {
-        Ads ad = getAdById(id);
-        if (!AdStatus.PENDING.equals(ad.getStatus())) {
-            throw new IllegalStateException("Предложение уже обработано");
-        }
-        ad.setStatus(AdStatus.REJECTED);
-        Ads saved = adsRepository.save(ad);
-        fillFiles(saved);
-        notifyProposer(saved, "К сожалению, предложение рекламы отклонено.");
-        return saved;
-    }
-
-    /** Сколько звёзд нужно заплатить за предложение. */
-    public int priceOf(Ads ad) {
-        return (Objects.isNull(ad.getDays()) ? 1 : ad.getDays()) * AdStatus.STARS_PER_DAY;
-    }
-
-    /** Создаёт ссылку на оплату звёздами для одобренного предложения. */
-    public String createInvoiceLink(Long id, String userId) {
-        Ads ad = getUserProposal(id, userId);
-        if (!AdStatus.APPROVED.equals(ad.getStatus())) {
-            throw new IllegalStateException("Предложение ещё не одобрено или уже оплачено");
-        }
-        return messageExecutor.createInvoiceLink(
-                "Реклама, " + ad.getDays() + " дн.",
-                "Показ рекламного поста в чате " + ad.getDays() + " дн.",
-                PAYLOAD_PREFIX + ad.getId(),
-                priceOf(ad));
-    }
-
-    /** Проверка перед списанием звёзд (pre_checkout_query). */
-    public boolean canPay(String payload) {
-        return parseProposal(payload)
-                .map(ad -> AdStatus.APPROVED.equals(ad.getStatus()))
-                .orElse(false);
-    }
-
-    /**
-     * Оплата получена: пост становится обычной активной рекламой и публикуется
-     * на оплаченное количество дней.
-     */
-    public void handleSuccessfulPayment(String payload, Integer amount, String chargeId) {
-        Optional<Ads> found = parseProposal(payload);
-        if (found.isEmpty()) {
-            log.warn("Оплата по неизвестному счёту: {}", payload);
-            return;
-        }
-        Ads ad = found.get();
-        if (AdStatus.ACTIVE.equals(ad.getStatus())) {
-            return;
-        }
-        LocalDateTime now = LocalDateTime.now();
-        ad.setStatus(AdStatus.ACTIVE);
-        ad.setStarsPaid(amount);
-        ad.setPaymentChargeId(chargeId);
-        ad.setDateStart(now);
-        ad.setDateEnd(now.plusDays(Objects.isNull(ad.getDays()) ? 1 : ad.getDays()));
-        adsRepository.save(ad);
-
-        deleteLastMessages(ad);
-        publish(ad);
-        notifyProposer(ad, "Оплата получена! Реклама опубликована на " + ad.getDays() + " дн.");
-    }
-
-    private Optional<Ads> parseProposal(String payload) {
-        if (Objects.isNull(payload) || !payload.startsWith(PAYLOAD_PREFIX)) {
-            return Optional.empty();
-        }
-        try {
-            return adsRepository.findById(Long.valueOf(payload.substring(PAYLOAD_PREFIX.length())));
-        } catch (NumberFormatException e) {
-            return Optional.empty();
-        }
-    }
-
-    private void notifySuperAdmin(Ads ad) {
-        sendKeyboardMessage(String.valueOf(AccessConstants.SUPER_ADMIN_ID),
-                "Модерация рекламы",
-                "Новое предложение рекламы на " + ad.getDays() + " дн. от " + ad.getUserId(),
-                APP_BASE_URL + "/app/ads");
-    }
-
-    private void notifyProposer(Ads ad, String text) {
-        if (Objects.isNull(ad.getUserId())) {
-            return;
-        }
-        sendKeyboardMessage(ad.getUserId(), "Открыть", text, APP_BASE_URL + "/app/ad-proposal");
-    }
-
-    private void sendKeyboardMessage(String chatId, String buttonText, String text, String url) {
-        try {
-            messageExecutor.sendMessage(KeyboardUtils.getKeyboardMessage(buttonText, text, url, chatId));
-        } catch (Exception e) {
-            log.error("Не удалось отправить уведомление в чат {}: {}", chatId, e.getMessage());
-        }
     }
 
     // --- вложения -----------------------------------------------------------
@@ -586,9 +371,5 @@ public class AdsService {
             end--;
         }
         return cleaned.substring(0, end) + extension;
-    }
-
-    private boolean isBlank(String value) {
-        return Objects.isNull(value) || value.trim().isEmpty();
     }
 }

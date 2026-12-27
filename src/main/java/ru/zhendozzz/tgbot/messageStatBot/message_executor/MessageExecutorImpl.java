@@ -7,9 +7,7 @@ import org.telegram.telegrambots.meta.api.methods.groupadministration.LeaveChat;
 import org.telegram.telegrambots.meta.api.methods.groupadministration.RestrictChatMember;
 import org.telegram.telegrambots.meta.api.methods.groupadministration.SetChatStickerSet;
 import org.telegram.telegrambots.meta.api.methods.groupadministration.UnbanChatMember;
-import org.telegram.telegrambots.meta.api.methods.AnswerPreCheckoutQuery;
 import org.telegram.telegrambots.meta.api.methods.AnswerCallbackQuery;
-import org.telegram.telegrambots.meta.api.methods.invoices.CreateInvoiceLink;
 import org.telegram.telegrambots.meta.api.methods.send.SendDocument;
 import org.telegram.telegrambots.meta.api.methods.send.SendMediaGroup;
 import org.telegram.telegrambots.meta.api.methods.send.SendPhoto;
@@ -32,7 +30,6 @@ import org.telegram.telegrambots.meta.api.objects.chatmember.ChatMemberRestricte
 import org.telegram.telegrambots.meta.api.objects.media.InputMedia;
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaDocument;
 import org.telegram.telegrambots.meta.api.objects.media.InputMediaPhoto;
-import org.telegram.telegrambots.meta.api.objects.payments.LabeledPrice;
 import ru.zhendozzz.tgbot.messageStatBot.app.MyTelegramBot;
 import ru.zhendozzz.tgbot.messageStatBot.dto.UserAvatar;
 import ru.zhendozzz.tgbot.messageStatBot.service.LogService;
@@ -282,47 +279,6 @@ public class MessageExecutorImpl implements MessageExecutor {
         String name = file.getName().toLowerCase(Locale.ROOT);
         return name.endsWith(".jpg") || name.endsWith(".jpeg") || name.endsWith(".png")
                 || name.endsWith(".gif") || name.endsWith(".webp") || name.endsWith(".bmp");
-    }
-
-    @Override
-    public String createInvoiceLink(String title, String description, String payload, int amount) {
-        CreateInvoiceLink invoiceLink = new StarsInvoiceLink(title, description, payload, amount);
-        try {
-            return tgBot.execute(invoiceLink);
-        } catch (TelegramApiException e) {
-            log.error("Не удалось создать ссылку на счёт: {}", e.getMessage());
-            return null;
-        }
-    }
-
-    /**
-     * Для оплаты звёздами Telegram ({@code XTR}) {@code provider_token} должен быть
-     * пустой строкой, а библиотека telegrambots 6.9.x считает его обязательным.
-     * Обходим именно эту проверку, остальные поля формируются корректно.
-     */
-    private static class StarsInvoiceLink extends CreateInvoiceLink {
-
-        StarsInvoiceLink(String title, String description, String payload, int amount) {
-            super(title, description, payload, "", "XTR", List.of(new LabeledPrice(title, amount)));
-        }
-
-        @Override
-        public void validate() {
-            // умышленно без проверки providerToken
-        }
-    }
-
-    @Override
-    public void answerPreCheckoutQuery(String queryId, boolean ok, String errorMessage) {
-        AnswerPreCheckoutQuery answer = new AnswerPreCheckoutQuery(queryId, ok);
-        if (!ok) {
-            answer.setErrorMessage(errorMessage);
-        }
-        try {
-            tgBot.execute(answer);
-        } catch (TelegramApiException e) {
-            log.error("Не удалось ответить на pre_checkout_query {}: {}", queryId, e.getMessage());
-        }
     }
 
     @Override

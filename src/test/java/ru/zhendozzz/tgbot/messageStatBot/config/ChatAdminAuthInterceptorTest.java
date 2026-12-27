@@ -77,6 +77,15 @@ class ChatAdminAuthInterceptorTest {
     }
 
     @Test
+    void allowsChatAdminToChallengeRegistrations() throws Exception {
+        when(authService.getVerifiedUserId("valid")).thenReturn(42L);
+        when(settingsService.isUserAdmin("-100500", 42L)).thenReturn(true);
+        MockHttpServletRequest request = requestWithCookie("valid", "GET", "/app/challenges/-100500");
+
+        assertTrue(interceptor.preHandle(request, new MockHttpServletResponse(), new Object()));
+    }
+
+    @Test
     void challengeStartIsCheckedAgainstPostedChatId() throws Exception {
         when(authService.getVerifiedUserId("valid")).thenReturn(42L);
         when(settingsService.isUserAdmin("-100500", 42L)).thenReturn(true);

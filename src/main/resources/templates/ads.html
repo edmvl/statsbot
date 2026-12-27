@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Рекламные посты</title>
+    <title>Объявления</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="stylesheet" href="/webjars/jquery-ui/1.13.3/jquery-ui.min.css">
     <link rel="stylesheet" th:href="@{/css/theme.css}">
@@ -246,25 +246,6 @@
             padding: 3px 10px;
             border-radius: 12px;
             margin-bottom: 8px;
-        }
-
-        .status-PENDING {
-            background: rgba(245, 158, 11, 0.18);
-            color: #c98a00;
-        }
-
-        .status-APPROVED {
-            background: rgba(59, 130, 246, 0.18);
-            color: #4f8ff0;
-        }
-
-        .status-REJECTED {
-            background: rgba(229, 72, 77, 0.18);
-            color: #e5484d;
-        }
-
-        .ad-card.pending-card {
-            border-color: #f59e0b;
         }
 
         .empty-state {
@@ -534,7 +515,7 @@
     <div class="header">
         <h1>
             <i class="fas fa-ad"></i>
-            Рекламные посты
+            Объявления
         </h1>
         <div class="stats">
             <i class="fas fa-list"></i> Всего: <span id="totalAds">0</span>
@@ -575,7 +556,7 @@
                 <select id="chatId" required>
                     <option value="" disabled selected>Выберите чат</option>
                     <option th:if="${#lists.isEmpty(chats)}" value="" disabled>
-                        Нет чатов с включённой настройкой «Показывать рекламу»
+                        Нет чатов с включённой настройкой «Показывать объявления»
                     </option>
                     <option th:each="chat : ${chats}"
                             th:value="${chat.chatId}"
@@ -618,10 +599,6 @@
 <script src="/webjars/jquery-ui/1.13.3/jquery-ui.min.js"></script>
 <script src="/js/telegram-web-app.js" defer></script>
 <script src="/js/app-back.js?v=13" data-back="/app" defer></script>
-
-<script th:inline="javascript">
-    const STARS_PER_DAY = /*[[${starsPerDay}]]*/ 100;
-</script>
 
 <script>
     $(document).ready(function() {
@@ -720,7 +697,7 @@
                 grid.html(`
                         <div class="empty-state">
                             <i class="fas fa-inbox"></i>
-                            <h3>Нет рекламных постов</h3>
+                            <h3>Нет объявлений</h3>
                             <p>Нажмите кнопку "Добавить" чтобы создать новый пост</p>
                         </div>
                     `);
@@ -728,7 +705,6 @@
             }
 
             ads.forEach(function(ad) {
-                const status = ad.status || 'ACTIVE';
                 const period = (ad.dateStart || ad.dateEnd)
                     ? `<div class="period"><i class="fas fa-clock"></i> ${displayDateTime(ad.dateStart) || '—'} — ${displayDateTime(ad.dateEnd) || '—'}</div>`
                     : '';
@@ -737,46 +713,20 @@
                         return `<a href="${file.url}" target="_blank" rel="noopener"><i class="fas fa-paperclip"></i> ${escapeHtml(file.name)}</a>`;
                     }).join('')}</div>`
                     : '';
-                const statusLine = status !== 'ACTIVE'
-                    ? `<div class="status-line status-${status}">${statusLabel(status)}</div>`
-                    : '';
-                const priceText = ad.starsPaid === 0 ? 'бесплатно' : priceOf(ad) + ' ⭐';
-                const proposalMeta = ad.userId
-                    ? `<div class="period"><i class="fas fa-user"></i> <a class="user-link" href="/app/reviews/${encodeURIComponent(ad.userId)}">${escapeHtml(ad.userId)}</a> · ${ad.days || 0} дн. · ${priceText}</div>`
-                    : '';
-                const actions = status === 'PENDING'
-                    ? `<div class="actions">
-                            <button class="btn btn-sm approve-btn" data-id="${ad.id}">
-                                <i class="fas fa-check"></i> Одобрить
-                            </button>
-                            <button class="btn btn-sm free-publish-btn" data-id="${ad.id}">
-                                <i class="fas fa-bolt"></i> Опубликовать без оплаты
-                            </button>
-                            <button class="btn btn-sm btn-danger reject-btn" data-id="${ad.id}">
-                                <i class="fas fa-times"></i> Отклонить
-                            </button>
-                        </div>`
-                    : `<div class="actions">
-                            ${status === 'ACTIVE' ? `
-                            <button class="btn btn-sm edit-btn" data-id="${ad.id}">
-                                <i class="fas fa-edit"></i> Редактировать
-                            </button>` : ''}
-                            ${status === 'APPROVED' ? `
-                            <button class="btn btn-sm free-publish-btn" data-id="${ad.id}">
-                                <i class="fas fa-bolt"></i> Опубликовать без оплаты
-                            </button>` : ''}
-                            <button class="btn btn-sm btn-danger delete-btn" data-id="${ad.id}">
-                                <i class="fas fa-trash"></i> Удалить
-                            </button>
-                        </div>`;
+                const actions = `<div class="actions">
+                        <button class="btn btn-sm edit-btn" data-id="${ad.id}">
+                            <i class="fas fa-edit"></i> Редактировать
+                        </button>
+                        <button class="btn btn-sm btn-danger delete-btn" data-id="${ad.id}">
+                            <i class="fas fa-trash"></i> Удалить
+                        </button>
+                    </div>`;
                 const card = `
-                        <div class="ad-card ${status === 'PENDING' ? 'pending-card' : ''}" data-id="${ad.id}" data-chat="${ad.chatId}">
+                        <div class="ad-card" data-id="${ad.id}" data-chat="${ad.chatId}">
                             <div class="badge">ID: ${ad.id}</div>
-                            ${statusLine}
                             <div class="chat-id">
                                 <i class="fas fa-hashtag"></i> ${escapeHtml(ad.chatId)}
                             </div>
-                            ${proposalMeta}
                             ${period}
                             <div class="message">
                                 ${escapeHtml(ad.message)}
@@ -816,20 +766,6 @@
         // Человекочитаемая дата-время
         function displayDateTime(value) {
             return value ? String(value).replace('T', ' ').substring(0, 16) : '';
-        }
-
-        // Подпись статуса предложения
-        function statusLabel(status) {
-            switch (status) {
-                case 'PENDING': return 'На модерации';
-                case 'APPROVED': return 'Ждёт оплаты';
-                case 'REJECTED': return 'Отклонено';
-                default: return status;
-            }
-        }
-
-        function priceOf(ad) {
-            return (ad.days || 0) * STARS_PER_DAY;
         }
 
         // Toast уведомления
@@ -927,7 +863,7 @@
 
         // Открытие модалки для добавления
         $('#addBtn').click(function() {
-            $('#modalTitle').text('Добавить рекламный пост');
+            $('#modalTitle').text('Добавить объявление');
             $('#adForm')[0].reset();
             $('#adId').val('');
             existingFileCount = 0;
@@ -1073,44 +1009,6 @@
                         showToast('Ошибка при удалении', 'error');
                     }
                 });
-            }
-        });
-
-        // Модерация предложений рекламы
-        function moderate(id, action) {
-            const messages = {
-                'approve': 'Предложение одобрено',
-                'reject': 'Предложение отклонено',
-                'publish-free': 'Опубликовано без оплаты'
-            };
-            $.ajax({
-                url: `/api/ads/proposals/${id}/${action}`,
-                method: 'POST',
-                success: function() {
-                    loadAds();
-                    showToast(messages[action] || 'Готово', 'success');
-                },
-                error: function(xhr) {
-                    showToast(xhr.responseJSON?.message || 'Ошибка при обработке', 'error');
-                }
-            });
-        }
-
-        $(document).on('click', '.approve-btn', function() {
-            if (confirm('Одобрить предложение? После оплаты звёздами оно будет опубликовано.')) {
-                moderate($(this).data('id'), 'approve');
-            }
-        });
-
-        $(document).on('click', '.free-publish-btn', function() {
-            if (confirm('Опубликовать предложение без оплаты?')) {
-                moderate($(this).data('id'), 'publish-free');
-            }
-        });
-
-        $(document).on('click', '.reject-btn', function() {
-            if (confirm('Отклонить предложение?')) {
-                moderate($(this).data('id'), 'reject');
             }
         });
 

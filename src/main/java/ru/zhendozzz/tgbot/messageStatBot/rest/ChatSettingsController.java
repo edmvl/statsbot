@@ -212,11 +212,11 @@ public class ChatSettingsController {
                 case "enable_reminder": return "Напоминания о сезонах";
                 case "trip_channel": return "Канал поездок";
                 case "enable_member_control": return "Контроль участников";
-                case "enable_ads": return "Показывать рекламу";
+                case "enable_ads": return "Показывать объявления";
                 case "enable_bot_mention_filter": return "Запрет ботов";
                 case "enable_word_filter": return "Фильтр слов";
                 case "enable_summary": return "Саммари за день";
-                case "enable_ad_filter": return "Фильтр рекламы";
+                case "enable_ad_filter": return "Фильтр рекламных сообщений";
                 case "enable_voice": return "Распознавание голосовых";
                 case "enable_durak_invites": return "Приглашения в игры";
                 default: return name;

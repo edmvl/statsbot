@@ -15,7 +15,6 @@ import ru.zhendozzz.tgbot.messageStatBot.repo.UserNameHistoryRepo;
 import ru.zhendozzz.tgbot.messageStatBot.repo.UserRepo;
 import ru.zhendozzz.tgbot.messageStatBot.message_executor.MessageExecutor;
 import ru.zhendozzz.tgbot.messageStatBot.service.FeedbackService;
-import ru.zhendozzz.tgbot.messageStatBot.service.AdsService;
 import ru.zhendozzz.tgbot.messageStatBot.service.ChatInviteService;
 import ru.zhendozzz.tgbot.messageStatBot.service.CurrentUserService;
 import ru.zhendozzz.tgbot.messageStatBot.service.FileLoaderService;
@@ -24,7 +23,6 @@ import ru.zhendozzz.tgbot.messageStatBot.service.LogService;
 import ru.zhendozzz.tgbot.messageStatBot.service.SettingsService;
 import ru.zhendozzz.tgbot.messageStatBot.service.TripService;
 import ru.zhendozzz.tgbot.messageStatBot.util.AccessConstants;
-import ru.zhendozzz.tgbot.messageStatBot.util.enums.AdStatus;
 import ru.zhendozzz.tgbot.messageStatBot.util.enums.ChatSettingConstants;
 import ru.zhendozzz.tgbot.messageStatBot.util.enums.TripPoint;
 import org.springframework.stereotype.Controller;
@@ -594,25 +592,10 @@ public class MiniAppController {
     @GetMapping("/ads")
     public String ads(Model model) {
         model.addAttribute("chats", chatsWithAdsEnabled());
-        model.addAttribute("starsPerDay", AdStatus.STARS_PER_DAY);
         return "ads";
     }
 
-    /**
-     * Страница предложения рекламы: пользователь заполняет форму, а после
-     * одобрения супер-админом оплачивает показ звёздами. Реклама доступна
-     * только для чатов с включённой настройкой «Показывать рекламу».
-     */
-    @GetMapping("/ad-proposal")
-    public String adProposal(Model model) {
-        model.addAttribute("chats", chatsWithAdsEnabled());
-        model.addAttribute("starsPerDay", AdStatus.STARS_PER_DAY);
-        model.addAttribute("maxDays", AdStatus.MAX_DAYS);
-        model.addAttribute("maxFiles", AdsService.MAX_FILES);
-        return "ad-proposal";
-    }
-
-    /** Чаты, в которых включена настройка «Показывать рекламу». */
+    /** Чаты, в которых включена настройка «Показывать объявления». */
     private List<ChatViewDto> chatsWithAdsEnabled() {
         return logService.getAllChats().stream()
                 .filter(chat -> settingsService.isEnabled(chat.getChatId(), ChatSettingConstants.ENABLE_ADS))
