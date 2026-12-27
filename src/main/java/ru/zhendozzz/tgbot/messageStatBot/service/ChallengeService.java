@@ -63,7 +63,7 @@ public class ChallengeService {
         }
         text.append("Нажмите кнопку «Участвовать», чтобы зарегистрироваться.");
         sendMessage.setText(text.toString());
-        sendMessage.setReplyMarkup(participationKeyboard(saved.getId()));
+        sendMessage.setReplyMarkup(participationKeyboard(saved.getId(), 0));
         Integer announcementMessageId = messageExecutor.sendMessage(sendMessage);
         if (Objects.nonNull(announcementMessageId)) {
             saved.setMessageId(announcementMessageId);
@@ -107,6 +107,10 @@ public class ChallengeService {
         boolean added = register(challengeId, from.getId(), userName(from));
         messageExecutor.answerCallbackQuery(query.getId(),
                 added ? "Вы зарегистрированы" : "Вы уже зарегистрированы", true);
+        if (added) {
+            long count = challengeRegRepo.countByChallengeId(challengeId);
+            updateParticipationKeyboard(challenge, count);
+        }
     }
 
     private boolean register(Long challengeId, Long userId, String userName) {
@@ -122,13 +126,22 @@ public class ChallengeService {
         return true;
     }
 
-    private InlineKeyboardMarkup participationKeyboard(Long challengeId) {
+    private InlineKeyboardMarkup participationKeyboard(Long challengeId, long count) {
         InlineKeyboardButton button = new InlineKeyboardButton();
-        button.setText("Участвовать");
+        button.setText("Участвовать (" + count + ")");
         button.setCallbackData(CALLBACK_PREFIX + challengeId);
         InlineKeyboardMarkup markup = new InlineKeyboardMarkup();
         markup.setKeyboard(List.of(List.of(button)));
         return markup;
+    }
+
+    /** Обновляет надпись на кнопке анонса после новой регистрации. */
+    private void updateParticipationKeyboard(Challenge challenge, long count) {
+        if (Objects.isNull(challenge.getChatId()) || Objects.isNull(challenge.getMessageId())) {
+            return;
+        }
+        messageExecutor.editMessageReplyMarkup(challenge.getChatId(), challenge.getMessageId(),
+                participationKeyboard(challenge.getId(), count));
     }
 
     private String userName(User user) {

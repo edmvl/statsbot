@@ -5,6 +5,7 @@ import org.mockito.ArgumentCaptor;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.objects.CallbackQuery;
 import org.telegram.telegrambots.meta.api.objects.User;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
 import ru.zhendozzz.tgbot.messageStatBot.entity.Challenge;
 import ru.zhendozzz.tgbot.messageStatBot.entity.ChallengeReg;
 import ru.zhendozzz.tgbot.messageStatBot.message_executor.MessageExecutor;
@@ -90,6 +91,31 @@ class ChallengeServiceTest {
 
         verify(challengeRegRepo).save(any(ChallengeReg.class));
         verify(messageExecutor).answerCallbackQuery("cb1", "Вы зарегистрированы", true);
+    }
+
+    @Test
+    void callbackUpdatesParticipationCountOnButton() {
+        Challenge challenge = new Challenge();
+        challenge.setId(7L);
+        challenge.setChatId("-100");
+        challenge.setMessageId(55);
+        challenge.setFinished(false);
+        challenge.setDateTimeEnd(LocalDateTime.now().plusDays(1));
+        when(challengeRepo.findById(7L)).thenReturn(Optional.of(challenge));
+        when(challengeRegRepo.countByChallengeId(7L)).thenReturn(3L);
+
+        User user = new User(1L, "Иван", false);
+        CallbackQuery query = new CallbackQuery();
+        query.setId("cb3");
+        query.setData("challenge_reg:7");
+        query.setFrom(user);
+
+        service.handleCallback(query);
+
+        ArgumentCaptor<InlineKeyboardMarkup> captor = ArgumentCaptor.forClass(InlineKeyboardMarkup.class);
+        verify(messageExecutor).editMessageReplyMarkup(eq("-100"), eq(55), captor.capture());
+        assertThat(captor.getValue().getKeyboard().get(0).get(0).getText())
+                .isEqualTo("Участвовать (3)");
     }
 
     @Test

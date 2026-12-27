@@ -10,4 +10,6 @@ import java.util.List;
 public interface ChallengeRegRepo extends JpaRepository<ChallengeReg, Long> {
     ChallengeReg findByChallengeIdAndAndUserId(Long ChallengeId, String userId);
     List<ChallengeReg> findByChallengeId(Long ChallengeId);
+
+    long countByChallengeId(Long challengeId);
 }

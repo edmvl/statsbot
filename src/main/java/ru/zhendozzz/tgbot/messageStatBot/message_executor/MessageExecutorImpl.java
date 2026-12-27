@@ -43,6 +43,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.methods.updatingmessages.DeleteMessage;
+import org.telegram.telegrambots.meta.api.methods.updatingmessages.EditMessageReplyMarkup;
 import org.telegram.telegrambots.meta.api.objects.Message;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiRequestException;
@@ -334,6 +335,23 @@ public class MessageExecutorImpl implements MessageExecutor {
             tgBot.execute(answer);
         } catch (TelegramApiException e) {
             log.error("Не удалось ответить на callback_query {}: {}", callbackQueryId, e.getMessage());
+        }
+    }
+
+    @Override
+    public void editMessageReplyMarkup(String chatId, Integer messageId, InlineKeyboardMarkup replyMarkup) {
+        if (Objects.isNull(chatId) || Objects.isNull(messageId) || Objects.isNull(replyMarkup)) {
+            return;
+        }
+        EditMessageReplyMarkup edit = new EditMessageReplyMarkup();
+        edit.setChatId(chatId);
+        edit.setMessageId(messageId);
+        edit.setReplyMarkup(replyMarkup);
+        try {
+            tgBot.execute(edit);
+        } catch (TelegramApiException e) {
+            log.warn("Не удалось обновить кнопку сообщения {} в чате {}: {}",
+                    messageId, chatId, e.getMessage());
         }
     }
 

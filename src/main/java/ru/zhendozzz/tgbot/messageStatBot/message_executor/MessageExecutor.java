@@ -3,6 +3,7 @@ package ru.zhendozzz.tgbot.messageStatBot.message_executor;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.objects.Chat;
 import org.telegram.telegrambots.meta.api.objects.chatmember.ChatMember;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
 import ru.zhendozzz.tgbot.messageStatBot.dto.UserAvatar;
 
 import java.io.File;
@@ -46,6 +47,9 @@ public interface MessageExecutor {
 
     /** Всплывающий ответ на нажатие inline-кнопки. */
     void answerCallbackQuery(String callbackQueryId, String text, boolean showAlert);
+
+    /** Меняет inline-клавиатуру уже отправленного сообщения (например, счётчик участников). */
+    void editMessageReplyMarkup(String chatId, Integer messageId, InlineKeyboardMarkup replyMarkup);
 
     Integer sendMessage(Long chatId, String text, Integer replyMessageId);
 
