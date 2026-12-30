@@ -161,7 +161,7 @@ public class ChallengeService {
         if (Objects.isNull(challengeId)) {
             return List.of();
         }
-        List<ChallengeReg> regs = challengeRegRepo.findByChallengeId(challengeId);
+        List<ChallengeReg> regs = challengeRegRepo.findByChallengeIdOrderByIdDesc(challengeId);
         return Objects.isNull(regs) ? List.of() : regs;
     }
 

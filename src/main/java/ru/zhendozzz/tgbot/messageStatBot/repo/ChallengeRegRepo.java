@@ -11,5 +11,7 @@ public interface ChallengeRegRepo extends JpaRepository<ChallengeReg, Long> {
     ChallengeReg findByChallengeIdAndAndUserId(Long ChallengeId, String userId);
     List<ChallengeReg> findByChallengeId(Long ChallengeId);
 
+    List<ChallengeReg> findByChallengeIdOrderByIdDesc(Long challengeId);
+
     long countByChallengeId(Long challengeId);
 }

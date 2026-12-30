@@ -119,6 +119,20 @@ class ChallengeServiceTest {
     }
 
     @Test
+    void registrationsAreReturnedNewestFirst() {
+        ChallengeReg newer = new ChallengeReg();
+        newer.setId(2L);
+        newer.setUserId("2");
+        ChallengeReg older = new ChallengeReg();
+        older.setId(1L);
+        older.setUserId("1");
+        when(challengeRegRepo.findByChallengeIdOrderByIdDesc(7L)).thenReturn(List.of(newer, older));
+
+        assertThat(service.findRegistrations(7L)).containsExactly(newer, older);
+        verify(challengeRegRepo).findByChallengeIdOrderByIdDesc(7L);
+    }
+
+    @Test
     void callbackDoesNotRegisterTwice() {
         Challenge challenge = new Challenge();
         challenge.setId(7L);
